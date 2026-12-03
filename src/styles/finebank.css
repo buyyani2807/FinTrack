@@ -2540,3 +2540,51 @@ html[data-theme="dark"] .ft-trial-banner.is-urgent { background: #3a2222; color:
 .admin-stats-status-list li { display: flex; justify-content: space-between; padding: 6px 10px; border: 1px solid var(--border, #e4e7ec); border-radius: 8px; text-transform: capitalize; }
 .admin-stats-trend { width: 100%; border-collapse: collapse; }
 .admin-stats-trend th, .admin-stats-trend td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border, #e4e7ec); }
+
+/* ------------------------------------------------------------------ profile: sidebar card + My profile page */
+.financier-nav .nav-profile { padding-top: 12px; }
+.financier-nav .nav-profile-btn {
+  display: flex !important; align-items: center; gap: 12px; width: 100% !important; min-width: 0;
+  min-height: 56px !important; margin: 0 !important; padding: 8px !important; text-align: left !important;
+  justify-content: flex-start !important; cursor: pointer;
+}
+.financier-nav .nav-profile-btn.active { background: var(--ft-sidebar-hover) !important; }
+.financier-nav .nav-profile-btn .nav-profile-text { flex: 1; }
+.financier-nav .nav-profile-chevron { flex: none; color: var(--ft-sidebar-text); opacity: .7; }
+.financier-nav .nav-profile-btn:focus-visible { outline: 2px solid var(--ft-primary); outline-offset: 2px; }
+/* tablet rail: just the avatar, above the theme switch's row */
+@media (681px <= width <= 1050px) {
+  .financier-nav .nav-footer .nav-profile { display: flex; justify-content: center; padding: 8px 0 0; }
+  .financier-nav .nav-profile-btn { justify-content: center !important; min-height: 52px !important; padding: 8px 4px !important; }
+  .financier-nav .nav-profile-btn .nav-profile-text, .financier-nav .nav-profile-chevron { display: none; }
+}
+.top-actions .top-profile { display: inline-flex; align-items: center; gap: 6px; }
+
+.profile-page { max-width: 880px; }
+.profile-summary { display: flex; align-items: center; gap: 18px; padding: 24px !important; margin-bottom: 20px; }
+.profile-avatar { display: grid; place-items: center; width: 64px; height: 64px; flex: none; border-radius: 50%; background: var(--ft-primary); color: #fff; font-size: var(--ft-type-lead); font-weight: 700; }
+.profile-summary-text { display: grid; gap: 4px; min-width: 0; }
+.profile-summary-text strong { color: var(--ft-text); font-size: var(--ft-type-lead); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-summary-text span { color: var(--ft-text-2); }
+.profile-summary-text .small { color: var(--ft-muted); overflow-wrap: anywhere; }
+.profile-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.profile-actions .btn { display: inline-flex; align-items: center; gap: 8px; }
+.profile-actions p { margin: 0; }
+.profile-note { margin: -8px 0 0; color: var(--ft-muted); }
+.profile-theme-row { display: flex; }
+.profile-links { display: grid; border: 1px solid var(--ft-border); border-radius: var(--ft-radius-sm); overflow: hidden; }
+.profile-link-row { display: flex; align-items: center; gap: 12px; padding: 14px 16px; color: inherit; text-decoration: none; }
+.profile-link-row + .profile-link-row { border-top: 1px solid var(--ft-divider); }
+.profile-link-row:hover { background: var(--ft-surface-hover); }
+.profile-link-row:focus-visible { outline: 2px solid var(--ft-primary); outline-offset: -2px; }
+.profile-link-row .settings-list-text { flex: 1; }
+.profile-link-chevron { flex: none; color: var(--ft-subtle); }
+@media (width <= 680px) {
+  .profile-summary { padding: 18px !important; gap: 14px; }
+  .profile-avatar { width: 52px; height: 52px; }
+}
+/* phone drawer: keep the profile card on the dark sidebar colours */
+@media (width <= 680px) {
+  html .financier-nav .nav-profile-btn { color: var(--ft-sidebar-text) !important; }
+  html .financier-nav .nav-profile-btn:hover, html .financier-nav .nav-profile-btn.active { background: var(--ft-sidebar-hover) !important; }
+}

@@ -238,14 +238,14 @@ export function WorkspaceLayout() {
       </div>
     </div> : <TrialBanner subscription={subscription} isOwner={showOwnerChrome} />}
     {showFinanceChrome && !subscriptionLocked
-      ? <div className="financier-tools"><FinancierNav access={access} orgSettings={orgSettings} businessName={workspace?.businessName} logout={logout} askEnabled={askEnabled} onAsk={() => setAskOpen(true)} /><PageReveal routeKey={location.pathname}><Outlet context={routeContext} /></PageReveal></div>
+      ? <div className="financier-tools"><FinancierNav access={access} orgSettings={orgSettings} businessName={workspace?.businessName} userName={workspace?.fullName} logout={logout} askEnabled={askEnabled} onAsk={() => setAskOpen(true)} /><PageReveal routeKey={location.pathname}><Outlet context={routeContext} /></PageReveal></div>
       : <>
         {/* CA / Accounts-team: full-viewport Accounts (no Financier sidebar). Theme + logout stay in the slim bar. */}
         {access.isAccountsUser && !subscriptionLocked ? (
           <header className="ft-accounts-team-bar">
             <BrandWordmark suffix="Accounts" markSize={26} />
             <span className="ft-accounts-team-biz">{accountsCompanyName || (access.isAccountsUser ? "No company assigned" : workspace?.businessName) || "Accounts"}</span>
-            <TopActions logout={logout} />
+            <TopActions logout={logout} profileHref="/profile" />
           </header>
         ) : null}
         {!subscriptionLocked && askEnabled && !access.isAccountsUser ? <div className="ft-ask-staff-bar"><button type="button" className="btn" onClick={() => setAskOpen(true)}>{ASK_LABEL}</button></div> : null}

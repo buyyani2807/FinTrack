@@ -60,6 +60,7 @@ const ChitFundRoute = withLazy(() => import("../features/workspace/routes/ChitFu
 const CollectionStaffRoute = withLazy(() => import("../features/workspace/routes/CollectionStaffRoute.jsx"), "CollectionStaffRoute", pageFallback);
 const RouteCollectionsRoute = withLazy(() => import("../features/workspace/routes/RouteCollectionsRoute.jsx"), "RouteCollectionsRoute", pageFallback);
 const SettingsRoute = withLazy(() => import("../features/workspace/routes/SettingsRoute.jsx"), "SettingsRoute", pageFallback);
+const ProfilePage = withLazy(() => import("../features/profile/ProfilePage.jsx"), "ProfilePage", pageFallback);
 const ModuleStorePage = withLazy(() => import("../features/commercial/ModuleStorePage.jsx"), "ModuleStorePage", pageFallback);
 const SubscribePage = withLazy(() => import("../features/commercial/SubscribePage.jsx"), "SubscribePage", pageFallback);
 // Not linked from any menu — see src/features/admin/AdminStatsPage.jsx for why.
@@ -168,6 +169,8 @@ export function AppRoutes() {
           {/* :tab = company | whatsapp | reminders */}
           <Route path="/settings/:tab" element={<RequireModule module="isOwner"><SettingsRoute /></RequireModule>} />
           <Route path="/settings/*" element={<Navigate to="/settings/company" replace />} />
+          {/* Every signed-in workspace user: their own details, password, sessions. */}
+          <Route path="/profile" element={<ProfilePage />} />
 
           {/* Not in any nav menu; access is enforced server-side (see supabase/153_admin_platform_stats.sql). */}
           <Route path="/admin/platform-stats" element={<AdminStatsPage />} />

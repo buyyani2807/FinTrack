@@ -13,6 +13,7 @@ export const workspacePaths = {
   collectionStaff: "/collection-staff",
   routeCollections: "/route-collections",
   settings: "/settings",
+  profile: "/profile",
   subscribe: "/subscribe",
   moduleStore: "/subscribe/modules",
 };

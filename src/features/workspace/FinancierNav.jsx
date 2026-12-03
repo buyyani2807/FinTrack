@@ -1,14 +1,13 @@
 import { useLocation, useNavigate } from "react-router";
 import { useEffect, useState } from "react";
-import { BookOpenText, CalendarDays, CalendarRange, Coins, LayoutGrid, Lock, LogOut, Menu, MessageCircle, Settings, Users, Wallet, X } from "lucide-react";
+import { BookOpenText, CalendarDays, ChevronRight, CalendarRange, Coins, LayoutGrid, Lock, LogOut, Menu, MessageCircle, Settings, Users, Wallet, X } from "lucide-react";
 import { Button } from "../../components/ui.jsx";
 import { ThemeToggle } from "../../components/ThemeToggle.jsx";
 import { assertModuleEntitled } from "../commercial/entitlements.js";
 import { BrandWordmark } from "../../components/BrandMark.jsx";
 import { ASK_LABEL } from "../../lib/brand.js";
+import { initialsOf } from "../profile/profileModel.js";
 import { financeSectionPath, isWithin, workspacePaths } from "./paths.js";
-
-const initialsOf = name => String(name || "").trim().split(/\s+/).slice(0, 2).map(word => word[0]?.toUpperCase() || "").join("") || "FT";
 
 function NavLabel({ icon: Icon, long, short }) {
   return <span className="nav-label">
@@ -19,7 +18,7 @@ function NavLabel({ icon: Icon, long, short }) {
 
 // Owner sidebar. Every option navigates to its route. On phones it is a drawer opened from the top bar's menu button
 // that covers the whole screen; on tablets an icon rail; on desktop the full sidebar.
-export function FinancierNav({ access, orgSettings = {}, businessName = "", logout, onAsk, askEnabled = false }) {
+export function FinancierNav({ access, orgSettings = {}, businessName = "", userName = "", logout, onAsk, askEnabled = false }) {
   const location = useLocation();
   const navigate = useNavigate();
   const path = location.pathname.replace(/\/+$/, "");
@@ -80,9 +79,14 @@ export function FinancierNav({ access, orgSettings = {}, businessName = "", logo
     <div className="nav-footer">
       <ThemeToggle className="nav-theme" />
       {logout && <Button className="nav-logout" onClick={logout}><NavLabel icon={LogOut} long="Logout" short="Logout" /></Button>}
+      {/* Who is signed in; opens My profile. */}
       <div className="nav-profile">
-        <span className="nav-avatar" aria-hidden="true">{initialsOf(businessName)}</span>
-        <span className="nav-profile-text"><strong>{businessName || "My Finance Business"}</strong><span>{access.isAccountsUser ? "Accounts access" : access.isFinancePartner ? "View-only partner" : "Financier workspace"}</span></span>
+        <button type="button" className={`nav-profile-btn${isActive(workspacePaths.profile) ? " active" : ""}`} aria-current={isActive(workspacePaths.profile) ? "page" : undefined} title="My profile" onClick={() => go(workspacePaths.profile)}>
+          <span className="nav-avatar" aria-hidden="true">{initialsOf(userName || businessName)}</span>
+          <span className="nav-profile-text"><strong>{userName || businessName || "My Finance Business"}</strong><span>{businessName && userName ? businessName : access.isAccountsUser ? "Accounts access" : access.isFinancePartner ? "View-only partner" : "Financier workspace"}</span></span>
+          <ChevronRight className="nav-profile-chevron" size={16} aria-hidden="true" />
+          <span className="ft-sr-only">Open my profile</span>
+        </button>
       </div>
     </div>
   </aside>
