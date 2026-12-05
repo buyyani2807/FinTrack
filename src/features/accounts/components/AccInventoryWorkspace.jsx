@@ -5,7 +5,7 @@ import { todayIso } from "../../../lib/dates.js";
 import { downloadAccountsCsv } from "../io/accountingExport.js";
 import { expiredStockReport, expiryReportAsOf, stockMovementReport } from "../model/inventoryModel.js";
 import { STOCK_AGE_BUCKETS, physicalCountVariances, stockAgeing, stockValuation } from "../model/inventoryValuation.js";
-import { parseItemImportFile, planItemImport } from "../io/itemCsvImport.js";
+import { mapItemTable, planItemImport, readItemImport } from "../io/itemCsvImport.js";
 import { StockSummaryTab } from "./inventory/StockSummaryTab.jsx";
 import { InventoryProfitStrip } from "./inventory/InventoryProfitStrip.jsx";
 import { itemProfitability } from "../model/itemProfitability.js";
@@ -62,6 +62,8 @@ export function AccInventoryWorkspace({
   const [countError, setCountError] = useState("");
   const [importPlan, setImportPlan] = useState(null);
   const [importStatus, setImportStatus] = useState("");
+  // What was read from the uploaded file (sheet, header row, column mapping) so the mapping can be changed.
+  const [importSource, setImportSource] = useState(null);
 
   const products = useMemo(() => items.filter(item => item.itemType !== "service"), [items]);
   const valuation = useMemo(
@@ -129,17 +131,39 @@ export function AccInventoryWorkspace({
     setImportStatus("");
     if (!file) return;
     try {
-      const rows = await parseItemImportFile(file);
-      if (!rows.length) {
+      const read = await readItemImport(file);
+      setImportSource(read.kind === "table" ? { fileName: file.name, table: read.table, mapping: read.mapping } : { fileName: file.name, tally: true });
+      if (!read.rows.length) {
         setImportPlan(null);
-        setImportStatus("No item rows found. Need at least a Name column (SKU optional — barcode or a generated code is used).");
+        setImportStatus(read.kind === "table"
+          ? "No item rows found. Check that one column holds the item name, or pick it under “Columns we matched”."
+          : "No stock items found in this file.");
         return;
       }
-      setImportPlan(planItemImport(rows, items));
+      setImportPlan(planItemImport(read.rows, items));
     } catch (err) {
       setImportPlan(null);
-      setImportStatus(err?.message || "Could not read this file. Export CSV or Excel (.xlsx) from your POS and try again.");
+      setImportSource(null);
+      setImportStatus(err?.message || "Could not read this file. Export CSV, Excel (.xlsx) or Tally XML and try again.");
     }
+  };
+
+  const remapImport = (fieldId, column) => {
+    if (!importSource?.table) return;
+    const mapping = { ...importSource.mapping };
+    // A column feeds one field: taking it here frees it elsewhere.
+    if (column >= 0) for (const key of Object.keys(mapping)) if (mapping[key] === column) mapping[key] = -1;
+    mapping[fieldId] = column;
+    setImportSource({ ...importSource, mapping });
+    const rows = mapItemTable(importSource.table, mapping);
+    setImportPlan(rows.length ? planItemImport(rows, items) : null);
+    setImportStatus(rows.length ? "" : "No item rows with this mapping. Choose the column that holds the item name.");
+  };
+
+  const clearImport = () => {
+    setImportPlan(null);
+    setImportSource(null);
+    setImportStatus("");
   };
 
   const runImport = async () => {
@@ -147,6 +171,7 @@ export function AccInventoryWorkspace({
     const status = await onImportItems(importPlan.toCreate);
     setImportStatus(status || "");
     setImportPlan(null);
+    setImportSource(null);
   };
 
   const applyCount = async () => {
@@ -249,6 +274,9 @@ export function AccInventoryWorkspace({
         readImportFile={readImportFile}
         importPlan={importPlan}
         setImportPlan={setImportPlan}
+        importSource={importSource}
+        remapImport={remapImport}
+        clearImport={clearImport}
         runImport={runImport}
         importStatus={importStatus}
         items={items}

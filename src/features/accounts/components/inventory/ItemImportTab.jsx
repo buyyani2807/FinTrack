@@ -1,42 +1,105 @@
+import { useState } from "react";
 import { downloadAccountsCsv } from "../../io/accountingExport.js";
-import { ITEM_CSV_TEMPLATE, planItemImport } from "../../io/itemCsvImport.js";
-import { AccTable } from "../AccUi.jsx";
+import { ITEM_CSV_TEMPLATE, ITEM_IMPORT_FIELDS, ITEM_IMPORT_SOURCES, planItemImport } from "../../io/itemCsvImport.js";
+import { Select } from "../../../../components/Select.jsx";
+import { AccTable, FilterField as Field } from "../AccUi.jsx";
 import { StarterCatalogPicker } from "./StarterCatalogPicker.jsx";
 
-export function ItemImportTab({ canEdit, saving, readImportFile, importPlan, setImportPlan, runImport, importStatus, items = [], industry = "" }) {
+const ACCEPT = ".csv,.tsv,.txt,.xlsx,.xml,text/csv,text/tab-separated-values,text/xml,application/xml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+function ColumnMapping({ importSource, remapImport, saving }) {
+  const { table, mapping } = importSource;
+  const columnLabel = index => table.headers[index] || `Column ${index + 1}`;
+  const sample = index => table.body.find(row => String(row[index] ?? "").trim())?.[index] || "";
+  return (
+    <details className="spacer" open={mapping.name < 0}>
+      <summary className="small">
+        Columns we matched · {importSource.fileName}{table.sheetName ? ` › ${table.sheetName}` : ""}
+        {table.headerRow > 0 ? ` · header found on row ${table.headerRow + 1}` : ""}
+      </summary>
+      <p className="small">Change a column if something landed in the wrong field. A column can feed only one field.</p>
+      <div className="accounts-action-row">
+        {ITEM_IMPORT_FIELDS.map(field => (
+          <Field key={field.id} label={field.id === "name" ? `${field.label} (required)` : field.label}>
+            <Select
+              aria-label={`Column for ${field.label}`}
+              value={String(mapping[field.id] ?? -1)}
+              disabled={saving}
+              onChange={event => remapImport(field.id, Number(event.target.value))}
+            >
+              <option value="-1">— Not in file —</option>
+              {table.headers.map((header, index) => (
+                <option key={`${index}-${header}`} value={String(index)}>
+                  {columnLabel(index)}{sample(index) ? ` (e.g. ${String(sample(index)).slice(0, 24)})` : ""}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+export function ItemImportTab({
+  canEdit, saving, readImportFile, importPlan, setImportPlan, runImport, importStatus, items = [], industry = "",
+  importSource = null, remapImport, clearImport,
+}) {
+  const [sourceId, setSourceId] = useState("");
+  const source = ITEM_IMPORT_SOURCES.find(entry => entry.id === sourceId);
+  const cancel = () => (clearImport ? clearImport() : setImportPlan(null));
   return (
     <>
-      {!importPlan && <StarterCatalogPicker
+      {!importPlan && !importSource && <StarterCatalogPicker
         industry={industry}
         items={items}
         canEdit={canEdit}
         saving={saving}
         onPrepare={rows => setImportPlan(planItemImport(rows, items))}
       />}
-      <p className="copy spacer">
-        Import a product list from MyFinTracker’s template or from another POS (Focus, Vyapar, Marg, Excel export, etc.).
-        Name is required. SKU is preferred; if missing, barcode is used, otherwise a code is generated from the name.
-        Prices, GST, HSN, unit, category, barcode, brand and stock columns are matched by common header names.
-        Existing SKUs are skipped.
-      </p>
-      <div className="accounts-action-row spacer">
-        <button type="button" className="btn" onClick={() => downloadAccountsCsv("fintrack-items-template.csv", ITEM_CSV_TEMPLATE.split("\n").map(line => line.split(",")))}>Download template</button>
-        <label className={`btn primary ${!canEdit ? "disabled" : ""}`.trim()}>
-          Choose CSV / Excel
-          <input type="file" accept=".csv,.tsv,.txt,.xlsx,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden disabled={!canEdit || saving} onChange={readImportFile} />
-        </label>
+
+      <div className="card spacer">
+        <strong>Bring your item list from another billing app</strong>
+        <p className="copy">
+          Upload the item or stock list exported from Vyapar, Tally, Zoho, myBillBook, Marg, Busy or any POS — Excel (.xlsx), CSV or Tally XML.
+          MyFinTracker finds the header row and matches name, code, barcode, prices, GST, HSN, unit, category and opening stock on its own;
+          you can correct any column before importing. Items already in your list (same code, barcode or name) are skipped.
+        </p>
+        <div className="accounts-action-row">
+          <Field label="Moving from">
+            <Select aria-label="App you are moving from" value={sourceId} onChange={event => setSourceId(event.target.value)}>
+              <option value="">Choose an app to see export steps</option>
+              {ITEM_IMPORT_SOURCES.map(entry => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
+            </Select>
+          </Field>
+        </div>
+        {source && <p className="small spacer"><strong>How to export from {source.label}:</strong> {source.steps}</p>}
+        <div className="accounts-action-row spacer">
+          <button type="button" className="btn" onClick={() => downloadAccountsCsv("fintrack-items-template.csv", ITEM_CSV_TEMPLATE.split("\n").map(line => line.split(",")))}>Download template</button>
+          <label className={`btn primary ${!canEdit || saving ? "disabled" : ""}`.trim()}>
+            Upload item list
+            <input type="file" accept={ACCEPT} hidden disabled={!canEdit || saving} onChange={readImportFile} />
+          </label>
+        </div>
+        {!canEdit && <p className="small">You need edit access to import items.</p>}
       </div>
+
+      {importSource?.table && remapImport && <ColumnMapping importSource={importSource} remapImport={remapImport} saving={saving} />}
+      {importSource?.tally && <p className="small spacer">Read stock items from Tally file {importSource.fileName}.</p>}
+
       {importPlan && <div className="card spacer">
-        <strong>{importPlan.toCreate.length} new item{importPlan.toCreate.length === 1 ? "" : "s"} ready</strong>
-        <p className="small">{importPlan.duplicates.length} existing SKU{importPlan.duplicates.length === 1 ? "" : "s"} skipped · {importPlan.invalid.length} row{importPlan.invalid.length === 1 ? "" : "s"} with errors</p>
+        <strong>{plural(importPlan.toCreate.length, "new item")} ready</strong>
+        <p className="small">{plural(importPlan.duplicates.length, "item")} already in your list skipped · {plural(importPlan.invalid.length, "row")} with errors</p>
         {importPlan.invalid.length > 0 && <ul className="small">
-          {importPlan.invalid.slice(0, 8).map(row => <li key={row.rowNumber}>Row {row.rowNumber}: {row.error}</li>)}
+          {importPlan.invalid.slice(0, 8).map(row => <li key={row.rowNumber}>Row {row.rowNumber}{row.name ? ` (${row.name})` : ""}: {row.error}</li>)}
         </ul>}
-        {importPlan.toCreate.length > 0 && <AccTable columns={["Name", "SKU", "Type", "Unit", "HSN", { label: "GST %", num: true }, { label: "Opening", num: true }, { label: "Rate", num: true }]}>
-          {importPlan.toCreate.slice(0, 20).map(row => <tr key={row.rowNumber}><td>{row.name}</td><td>{row.sku}</td><td>{row.itemType}</td><td>{row.unit}</td><td>{row.hsnSac || "—"}</td><td className="acc-num">{row.gstRate}</td><td className="acc-num">{row.openingStock}</td><td className="acc-num">{row.openingRate || row.purchasePrice}</td></tr>)}
+        {importPlan.toCreate.length > 0 && <AccTable columns={["Name", "SKU", "Category", "Unit", "HSN", { label: "GST %", num: true }, { label: "Sale", num: true }, { label: "Purchase", num: true }, { label: "Opening", num: true }]}>
+          {importPlan.toCreate.slice(0, 20).map(row => <tr key={`${row.rowNumber}-${row.sku}`}><td>{row.name}</td><td>{row.sku}</td><td>{row.categoryName || "—"}</td><td>{row.unit}</td><td>{row.hsnSac || "—"}</td><td className="acc-num">{row.gstRate}</td><td className="acc-num">{row.sellingPrice}</td><td className="acc-num">{row.purchasePrice}</td><td className="acc-num">{row.openingStock}</td></tr>)}
         </AccTable>}
+        {importPlan.toCreate.length > 20 && <p className="small">Showing the first 20 of {importPlan.toCreate.length}.</p>}
         <div className="tabs spacer">
-          <button type="button" className="btn" onClick={() => setImportPlan(null)}>Cancel</button>
+          <button type="button" className="btn" onClick={cancel}>Cancel</button>
           <button type="button" className="btn primary" disabled={saving || !importPlan.toCreate.length} onClick={runImport}>{saving ? "Importing…" : `Import ${importPlan.toCreate.length}`}</button>
         </div>
       </div>}

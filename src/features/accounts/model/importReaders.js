@@ -281,7 +281,7 @@ const tallyDate = text => {
 const nameOf = (openTag, body) => decodeEntities(attr(openTag, "NAME")) || tag(body, "NAME");
 
 export function isTallyXml(text) {
-  return /<ENVELOPE>/i.test(String(text || "").slice(0, 4000)) && /<TALLYMESSAGE|<LEDGER\b|<VOUCHER\b/i.test(String(text || ""));
+  return /<ENVELOPE>/i.test(String(text || "").slice(0, 4000)) && /<TALLYMESSAGE|<LEDGER\b|<VOUCHER\b|<STOCKITEM\b/i.test(String(text || ""));
 }
 
 /**
@@ -361,7 +361,61 @@ export function readTallyXml(text) {
       lines,
     });
   }
-  return { ledgers, vouchers, groups: groups.size, cancelled };
+  return { ledgers, vouchers, groups: groups.size, cancelled, stockItems: readTallyStockItems(xml) };
+}
+
+const cleanTallyName = text => [...String(text || "")].filter(char => char.charCodeAt(0) >= 32).join("").trim();
+const firstNumber = text => {
+  const match = String(text || "").replace(/,/g, "").match(/\d+(?:\.\d+)?/);
+  return match ? Number(match[0]) : 0;
+};
+
+/**
+ * Stock items from a Tally Masters export. Quantities come as " 100 Nos" and rates as
+ * "350.00/Nos"; the GST rate is the latest IGST (or twice the CGST) rate on the item.
+ */
+export function readTallyStockItems(text) {
+  const xml = String(text || "");
+  const items = [];
+  for (const match of xml.matchAll(/<STOCKITEM\b([^>]*)>([\s\S]*?)<\/STOCKITEM>/g)) {
+    const body = match[2];
+    const flat = stripLists(body);
+    const name = cleanTallyName(nameOf(`<STOCKITEM ${match[1]}>`, body));
+    if (!name) continue;
+    const names = listBlocks(body, "NAME").flatMap(block => [...block.matchAll(/<NAME>([\s\S]*?)<\/NAME>/g)].map(found => cleanTallyName(decodeEntities(found[1]))));
+    const alias = names.find(entry => entry && entry.toLowerCase() !== name.toLowerCase()) || "";
+    let igst = "";
+    let cgst = "";
+    for (const block of listBlocks(body, "RATEDETAILS")) {
+      const head = tag(block, "GSTRATEDUTYHEAD").toLowerCase();
+      const rate = tag(block, "GSTRATE");
+      if (rate === "") continue;
+      if (head.includes("igst") || head.includes("integrated")) igst = String(firstNumber(rate));
+      else if (head.includes("cgst") || head.includes("central")) cgst = String(firstNumber(rate) * 2);
+    }
+    const priceOf = list => {
+      const blocks = listBlocks(body, list);
+      return blocks.length ? firstNumber(tag(blocks[blocks.length - 1], "RATE")) : 0;
+    };
+    const mrpBlocks = listBlocks(body, "MRPRATEDETAILS");
+    const parent = cleanTallyName(tag(flat, "PARENT"));
+    items.push({
+      name,
+      alias,
+      partNumber: tag(flat, "PARTNUMBER"),
+      group: /^primary$/i.test(parent) ? "" : parent,
+      category: cleanTallyName(tag(flat, "CATEGORY")).replace(/^primary$/i, ""),
+      unit: cleanTallyName(tag(flat, "BASEUNITS")),
+      openingQty: firstNumber(tag(flat, "OPENINGBALANCE")),
+      openingRate: firstNumber(tag(flat, "OPENINGRATE")),
+      openingValue: Math.abs(tallyAmount(tag(flat, "OPENINGVALUE"))),
+      hsn: tag(body, "HSNCODE"),
+      gstRate: igst || cgst,
+      sellingPrice: priceOf("STANDARDPRICELIST") || (mrpBlocks.length ? firstNumber(tag(mrpBlocks[mrpBlocks.length - 1], "MRPRATE")) : 0),
+      costPrice: priceOf("STANDARDCOSTLIST"),
+    });
+  }
+  return items;
 }
 
 /** Reads one uploaded file into sheets (rows) or a Tally dataset. */

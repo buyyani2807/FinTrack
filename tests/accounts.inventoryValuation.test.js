@@ -143,9 +143,10 @@ test("item CSV import parses the template and plans creates, duplicates and inva
   assert.equal(parsed[0].sellingPrice, "1200");
   assert.equal(parsed[0].openingStockDate, "2026-04-01");
 
-  const plan = planItemImport([...rows, ...parsed, rows[0]], [{ sku: "dlv" }]);
-  assert.deepEqual(plan.toCreate.map(row => row.sku), ["CEM-50", "SND"]);
+  // A row with no code gets one from its name; a negative price is still rejected.
+  const plan = planItemImport([...rows, ...parsed, rows[0], { ...parsed[0], name: "Bad", sku: "BAD", sellingPrice: "-1" }], [{ sku: "dlv" }]);
+  assert.deepEqual(plan.toCreate.map(row => row.sku), ["CEM-50", "SND", "NO-CODE"]);
   assert.deepEqual(plan.duplicates.map(row => row.sku), ["DLV", "CEM-50"]);
   assert.equal(plan.invalid.length, 1);
-  assert.match(plan.invalid[0].error, /SKU/);
+  assert.match(plan.invalid[0].error, /negative/);
 });
