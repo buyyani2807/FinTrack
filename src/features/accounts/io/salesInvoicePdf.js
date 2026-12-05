@@ -1,5 +1,5 @@
 import { formatReceiptDate, formatReceiptDateTime } from "../../receipts/model/receiptModel.js";
-import { salesInvoicePresentation } from "../model/salesInvoiceModel.js";
+import { salesInvoicePresentation, shopUpiQr } from "../model/salesInvoiceModel.js";
 import { rupeesInWords } from "../model/payroll.js";
 import { downloadPdf, pdfBinaryToBytes, renderDocumentPdf } from "./documentPdf.js";
 import { printThermalReceiptHtml } from "./thermalReceiptPrint.js";
@@ -138,7 +138,9 @@ export function salesInvoicePdfModel(invoice) {
         invoice.receiptTerms ? { heading: "Terms", lines: [invoice.receiptTerms] } : null,
       ].filter(Boolean),
     bankLines: isPos ? [] : (invoice.bankLines || []),
-    upi: showQr ? { link: invoice.upiLink, caption: upiCaption(invoice, invoice.payableAmount, m) } : null,
+    upi: showQr
+      ? { link: invoice.upiLink, caption: upiCaption(invoice, invoice.payableAmount, m) }
+      : shopUpiQr(invoice),
     footer: taxSheet
       ? RETAIL_FOOTER
       : invoice.receiptFooter || (isPos ? RETAIL_FOOTER : "Thank you for your business."),

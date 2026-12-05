@@ -52,7 +52,7 @@ test("Khata Counter bill shows Khata, the full balance, and a UPI QR for it", ()
   assert.ok(!pdf.includes("undefined"));
 });
 
-test("paid Counter bill gets no QR (already collected at the till)", () => {
+test("paid Counter bill never asks for its amount again (already collected at the till)", () => {
   const invoice = counterInvoice("paid");
   assert.equal(invoice.settlement, "Cash");
   assert.equal(invoice.upiLink, "");
@@ -76,4 +76,31 @@ test("Counter printer setting decides thermal slip vs regular bill", () => {
   assert.equal(isThermalPrint({ posSlip: true, documentTemplate: "a5" }), false);
   assert.equal(isThermalPrint({ posSlip: true }), true);
   assert.equal(isThermalPrint({ documentTemplate: "a4" }), false);
+});
+
+test("paid bills print the shop's UPI QR with no amount", async () => {
+  const { salesInvoicePdfModel } = await import("../src/features/accounts/io/salesInvoicePdf.js");
+  const { shopUpiQr } = await import("../src/features/accounts/model/salesInvoiceModel.js");
+  const paid = counterInvoice("paid");
+  assert.match(paid.shopUpiLink, /^upi:\/\/pay\?pa=9160710101%40ybl/);
+  assert.doesNotMatch(paid.shopUpiLink, /am=/);
+  const qr = shopUpiQr(paid);
+  assert.deepEqual(qr.caption, ["Pay us on UPI next time", "UPI: 9160710101@ybl"]);
+  assert.equal(salesInvoicePdfModel({ ...paid, money: v => `Rs.${v}` }).upi.link, paid.shopUpiLink);
+  // Khata bills keep the amount QR; no UPI ID or QR switched off means no QR at all.
+  assert.equal(counterInvoice("credit").shopUpiLink, "");
+  assert.equal(counterInvoice("paid", "").shopUpiLink, "");
+  assert.equal(buildOfflineReceiptInvoice({ bill: counterBill("paid"), companyName: "S", upiId: "9160710101@ybl", showUpiQr: false }).shopUpiLink, "");
+  // Online cash sale from the books: same no-amount QR.
+  const cashSale = buildSalesInvoice({
+    voucher: { ...saleVoucher("2026-11-22", "2026-11-22T05:41:00Z"), sourceType: "pos_counter", lines: [{ coaId: "cash", debit: 1575, credit: 0 }, { coaId: "sales", debit: 0, credit: 1575 }] },
+    party: null,
+    accounts: [...accounts, { id: "cash", code: "1000", name: "Cash", type: "asset", subtype: "cash" }],
+    company: { name: "Ruchi", documentSettings: { upiId: "gutta.ruchi@ibl", showUpiQr: true } },
+    workspace: {},
+    outstanding: 0,
+  });
+  assert.equal(cashSale.upiLink, "");
+  assert.match(cashSale.shopUpiLink, /pa=gutta.ruchi%40ibl/);
+  assert.ok(renderSalesInvoicePdf({ ...cashSale, posSlip: true }, { template: "a4" }).length > 0);
 });

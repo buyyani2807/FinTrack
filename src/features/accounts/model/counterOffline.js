@@ -100,6 +100,11 @@ export function buildOfflineReceiptInvoice({
   const upiLink = onCredit && showUpiQr !== false && isValidUpiId(upiId) && amount > 0
     ? upiPayLink({ upiId, payeeName: upiPayeeName || companyName, amount, note: invoiceNumber })
     : "";
+  // A paid sale gets the shop's UPI QR without an amount (never this bill's amount again).
+  const isReturn = bill.payload?.kind === "credit_note";
+  const shopUpiLink = !upiLink && !isReturn && showUpiQr !== false && isValidUpiId(upiId) && amount > 0
+    ? upiPayLink({ upiId, payeeName: upiPayeeName || companyName })
+    : "";
   return {
     kind: "sales_invoice",
     title: tax > 0 && companyGstin ? "TAX INVOICE" : "BILL",
@@ -130,8 +135,9 @@ export function buildOfflineReceiptInvoice({
     outstanding: onCredit ? amount : 0,
     payableAmount: upiLink ? amount : 0,
     upiLink,
-    upiId: upiLink ? upiId : "",
-    showUpiQr: Boolean(upiLink),
+    upiId: upiLink || shopUpiLink ? upiId : "",
+    showUpiQr: Boolean(upiLink || shopUpiLink),
+    shopUpiLink,
     itemLines,
     companyName,
     companyLegalName: "",

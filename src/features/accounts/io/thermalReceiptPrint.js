@@ -8,6 +8,7 @@
  * and macOS). Pop-ups are a desktop fallback only — many phones block them.
  */
 import { encodeQr } from "../../../lib/qrCode.js";
+import { shopUpiQr } from "../model/salesInvoiceModel.js";
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -91,6 +92,12 @@ export function buildThermalReceiptHtml(model, invoice = null, options = {}) {
       : []).filter(Boolean);
     if (svg) {
       qrBlock = `<div class="rule"></div><div class="qr">${svg}</div>${captions.map(line => `<div class="c muted">${escapeHtml(line)}</div>`).join("")}`;
+    }
+  } else {
+    const shop = shopUpiQr(invoice);
+    const svg = shop ? qrSvg(shop.link) : "";
+    if (svg) {
+      qrBlock = `<div class="rule"></div><div class="qr">${svg}</div>${shop.caption.map(line => `<div class="c muted">${escapeHtml(line)}</div>`).join("")}`;
     }
   }
   const qtyLine = model.totalQty

@@ -42,6 +42,13 @@ export function accountsCompanyBranding(company = null, workspace = {}) {
   };
 }
 
+/** No-amount "pay us on UPI" QR for a paid bill, or null. */
+export function shopUpiQr(invoice) {
+  if (!invoice?.shopUpiLink || invoice.showUpiQr === false || !invoice.upiId) return null;
+  if (/return|credit note/i.test(String(invoice.title || ""))) return null;
+  return { link: invoice.shopUpiLink, caption: ["Pay us on UPI next time", `UPI: ${invoice.upiId}`] };
+}
+
 export function bankDetailLines(doc = {}) {
   const parts = [
     doc.bankName ? `Bank: ${String(doc.bankName).trim()}` : "",
@@ -172,6 +179,11 @@ export function buildSalesInvoice({
     tillLabel: tillMatch ? tillMatch[1].trim() : "",
     settlement,
     payableAmount: pay ? payable : 0,
+    // Paid bills get the shop's UPI QR without an amount, so customers can save it or pay
+    // next time; it never asks for this bill's amount again.
+    shopUpiLink: !pay && voucher.status !== "cancelled" && branding.showUpiQr !== false
+      ? upiPayLink({ upiId: branding.upiId, payeeName: branding.upiPayeeName })
+      : "",
     status: voucher.status || "posted",
     customerName: party?.name || (voucher.partyId ? "Customer" : "Cash customer"),
     customerPhone: party?.phone || "",
@@ -388,6 +400,7 @@ export function buildVoucherDocument({ voucher, party = null, accounts = [], com
       payUrl: "",
       payableAmount: 0,
       showUpiQr: false,
+      shopUpiLink: "",
     };
   }
   if (voucher.voucherType === "purchase") {
@@ -405,6 +418,7 @@ export function buildVoucherDocument({ voucher, party = null, accounts = [], com
       payUrl: "",
       payableAmount: 0,
       showUpiQr: false,
+      shopUpiLink: "",
     };
   }
   const received = voucher.voucherType === "receipt";
@@ -425,6 +439,7 @@ export function buildVoucherDocument({ voucher, party = null, accounts = [], com
     payUrl: "",
     payableAmount: 0,
     showUpiQr: false,
+    shopUpiLink: "",
   };
 }
 
