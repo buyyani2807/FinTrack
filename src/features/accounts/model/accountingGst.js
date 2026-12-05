@@ -109,8 +109,16 @@ export function gstStateFromGstin(gstin) {
   return /^\d{2}/.test(raw) ? raw.slice(0, 2) : "";
 }
 
+/**
+ * Same-state supply (CGST + SGST) unless both states are known and differ (IGST).
+ * A walk-in or a customer saved without a state/GSTIN is a local sale: place of supply
+ * falls back to the shop's own state, so it must not be billed as IGST.
+ */
 export function isIntraGst(companyState, partyState) {
-  return Boolean(companyState && partyState && companyState === partyState);
+  const own = String(companyState || "").trim();
+  const other = String(partyState || "").trim();
+  if (!own || !other) return true;
+  return own === other;
 }
 
 export const GST_CGST_CODES = new Set(["1140", "2210"]);

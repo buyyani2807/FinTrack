@@ -1054,7 +1054,7 @@ export function CounterWorkspace({
     return bills;
   };
 
-  const buildTillBill = ({ draft, moneyParts, payMode, voucherId, total, isReturn, offlineRef, customer, previousBalance = null }) => ({
+  const buildTillBill = ({ draft, moneyParts, payMode, voucherId, total, isReturn, offlineRef, customer, previousBalance = null, onCredit = false }) => ({
     id: voucherId || newClientRequestId(),
     // Short bill ref from the voucher id — not the till register id (that is tillLabel / activeTillId).
     offlineRef: offlineRef || (voucherId
@@ -1074,6 +1074,9 @@ export function CounterWorkspace({
     customerPhone: customer?.phone || "",
     payload: {
       ...draft,
+      // The printed bill reads these to show Khata (balance due) vs paid.
+      kind: isReturn ? "credit_note" : "sale",
+      settlement: onCredit ? "credit" : "paid",
       customerName: customer?.name || "",
       customerPhone: customer?.phone || "",
       narration: [
@@ -1188,6 +1191,7 @@ export function CounterWorkspace({
     draft,
     moneyParts,
     clientRequestId,
+    onCredit = false,
   }) => {
     if (!companyId) throw new Error("Choose a company before charging offline.");
     if (offlineBlock.blocked) throw new Error(offlineBlock.reason);
@@ -1215,6 +1219,8 @@ export function CounterWorkspace({
       deliveryPerson: String(deliveryName || "").trim(),
       payload: {
         ...draft,
+        kind: tillMode === "return" ? "credit_note" : "sale",
+        settlement: onCredit ? "credit" : "paid",
         clientRequestId,
         sourceModule: "accounts",
         sourceType: "pos_counter",
@@ -1425,7 +1431,7 @@ export function CounterWorkspace({
         roundOffAdjustment: roundOffDiff,
       });
       if (!online) {
-        await queueOfflineSale({ draft, moneyParts, clientRequestId });
+        await queueOfflineSale({ draft, moneyParts, clientRequestId, onCredit: useCredit || (isReturn && settlement === "credit") });
         return;
       }
       try {
@@ -1440,7 +1446,7 @@ export function CounterWorkspace({
           });
         const total = voucherTotals(draft.lines).debit;
         const customer = receiptCustomer();
-        const printBill = buildTillBill({ draft, moneyParts, payMode, voucherId, total, isReturn, customer, previousBalance: customerPreviousBalance });
+        const printBill = buildTillBill({ draft, moneyParts, payMode, voucherId, total, isReturn, customer, previousBalance: customerPreviousBalance, onCredit: useCredit || (isReturn && settlement === "credit") });
         const editNote = editingBill ? ` ${editingBill.reference} updated.` : "";
         if (String(deliveryName || "").trim()) setDeliveryNames(rememberDeliveryName(companyId, deliveryName));
         rememberLastBill({
@@ -1468,7 +1474,7 @@ export function CounterWorkspace({
       } catch (err) {
         if (isLikelyNetworkError(err) && !useCredit && !isReturn && payMode !== "split" && !editingBill) {
           setOnline(false);
-          await queueOfflineSale({ draft, moneyParts, clientRequestId });
+          await queueOfflineSale({ draft, moneyParts, clientRequestId, onCredit: useCredit || (isReturn && settlement === "credit") });
           return;
         }
         throw err;

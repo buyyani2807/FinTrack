@@ -215,3 +215,24 @@ test("a refund with no round-off ledger falls back on the correct side", () => {
   assert.equal(up.at(-1).code, "5990");
   assert.equal(up.at(-1).debit, 0.4);
 });
+
+test("non-GST company: 18% item posts and bills with no tax on its item lines", () => {
+  const draft = itemizedEntryDraft({
+    kind: "sale",
+    accounts,
+    date: "2026-12-05",
+    partyId: "sai-traders",
+    moneyMode: "cash",
+    settlement: "credit",
+    narration: "Counter sale · Till 1 · Khata · Sai Traders",
+    itemLines: [{ itemId: "rice", itemName: "Rice", unit: "BAG", quantity: "1", rate: 2300, gstRate: 18, itemType: "product" }],
+    intra: false,
+    gstEnabled: false,
+  });
+  assert.equal(voucherTotals(draft.lines).debit, 2300);
+  assert.equal(draft.totals.tax, 0);
+  assert.equal(draft.totals.total, 2300);
+  const [line] = draft.itemLines;
+  assert.equal(line.igstAmount + line.cgstAmount + line.sgstAmount, 0);
+  assert.deepEqual(draft.gstLines, []);
+});

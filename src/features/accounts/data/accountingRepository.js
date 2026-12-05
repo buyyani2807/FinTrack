@@ -202,19 +202,19 @@ export const loadChartOfAccounts = token => wrap(
 );
 
 const PARTY_COLUMNS = "id,party_type,name,phone,email,address,gstin,state_code,gst_registration,notes,is_active";
-const partiesPath = columns => `/rest/v1/acc_parties?select=${columns}&order=name.asc${companyEq()}`;
+const partiesPath = columns => `/rest/v1/acc_parties?select=${columns}&order=name.asc,id.asc${companyEq()}`;
 
 export const loadParties = token => wrap(
-  accQuery(partiesPath(`${PARTY_COLUMNS},credit_limit,credit_days,price_list_id`), token)
+  pagedQuery(partiesPath(`${PARTY_COLUMNS},credit_limit,credit_days,price_list_id`), token)
     .catch(err => {
       if (/price_list_id/i.test(String(err?.message || ""))) {
-        return accQuery(partiesPath(`${PARTY_COLUMNS},credit_limit,credit_days`), token).catch(inner => {
+        return pagedQuery(partiesPath(`${PARTY_COLUMNS},credit_limit,credit_days`), token).catch(inner => {
           if (!/credit_limit|credit_days/i.test(String(inner?.message || ""))) throw inner;
-          return accQuery(partiesPath(PARTY_COLUMNS), token);
+          return pagedQuery(partiesPath(PARTY_COLUMNS), token);
         });
       }
       if (!/credit_limit|credit_days/i.test(String(err?.message || ""))) throw err;
-      return accQuery(partiesPath(PARTY_COLUMNS), token);
+      return pagedQuery(partiesPath(PARTY_COLUMNS), token);
     })
     .then(rows => rows.map(mapParty)),
 );
@@ -864,56 +864,56 @@ export const loadItemCategories = token => wrap(
 const ITEM_COLUMNS = "id,item_type,name,sku,category_id,unit,description,selling_price,purchase_price,gst_rate,hsn_sac,opening_stock,opening_stock_date,reorder_level,is_active";
 const ITEM_COLUMNS_CORE = `${ITEM_COLUMNS},opening_rate,brand,barcode,batch_no,expiry_date`;
 const ITEM_COLUMNS_FULL = `${ITEM_COLUMNS_CORE},pack_contains_qty,pack_contains_unit`;
-const itemsPath = columns => `/rest/v1/acc_items?select=${columns}&order=name.asc${companyEq()}`;
+const itemsPath = columns => `/rest/v1/acc_items?select=${columns}&order=name.asc,id.asc${companyEq()}`;
 
 export const loadItems = token => wrap(
-  accQuery(itemsPath(ITEM_COLUMNS_FULL), token)
+  pagedQuery(itemsPath(ITEM_COLUMNS_FULL), token)
     .catch(err => {
       const message = String(err?.message || "");
       if (/pack_contains/i.test(message)) {
-        return accQuery(itemsPath(ITEM_COLUMNS_CORE), token).catch(inner => {
+        return pagedQuery(itemsPath(ITEM_COLUMNS_CORE), token).catch(inner => {
           const innerMessage = String(inner?.message || "");
           if (/batch_no|expiry_date/i.test(innerMessage)) {
-            return accQuery(itemsPath(`${ITEM_COLUMNS},opening_rate,brand,barcode`), token).catch(older => {
+            return pagedQuery(itemsPath(`${ITEM_COLUMNS},opening_rate,brand,barcode`), token).catch(older => {
               if (!/brand|barcode/i.test(String(older?.message || ""))) {
-                if (/opening_rate/i.test(String(older?.message || ""))) return accQuery(itemsPath(ITEM_COLUMNS), token);
+                if (/opening_rate/i.test(String(older?.message || ""))) return pagedQuery(itemsPath(ITEM_COLUMNS), token);
                 throw older;
               }
-              return accQuery(itemsPath(`${ITEM_COLUMNS},opening_rate`), token).catch(legacy => {
+              return pagedQuery(itemsPath(`${ITEM_COLUMNS},opening_rate`), token).catch(legacy => {
                 if (!/opening_rate/i.test(String(legacy?.message || ""))) throw legacy;
-                return accQuery(itemsPath(ITEM_COLUMNS), token);
+                return pagedQuery(itemsPath(ITEM_COLUMNS), token);
               });
             });
           }
           if (/brand|barcode/i.test(innerMessage)) {
-            return accQuery(itemsPath(`${ITEM_COLUMNS},opening_rate`), token).catch(older => {
+            return pagedQuery(itemsPath(`${ITEM_COLUMNS},opening_rate`), token).catch(older => {
               if (!/opening_rate/i.test(String(older?.message || ""))) throw older;
-              return accQuery(itemsPath(ITEM_COLUMNS), token);
+              return pagedQuery(itemsPath(ITEM_COLUMNS), token);
             });
           }
-          if (/opening_rate/i.test(innerMessage)) return accQuery(itemsPath(ITEM_COLUMNS), token);
+          if (/opening_rate/i.test(innerMessage)) return pagedQuery(itemsPath(ITEM_COLUMNS), token);
           throw inner;
         });
       }
       if (/batch_no|expiry_date/i.test(message)) {
-        return accQuery(itemsPath(`${ITEM_COLUMNS},opening_rate,brand,barcode`), token).catch(inner => {
+        return pagedQuery(itemsPath(`${ITEM_COLUMNS},opening_rate,brand,barcode`), token).catch(inner => {
           if (!/brand|barcode/i.test(String(inner?.message || ""))) {
-            if (/opening_rate/i.test(String(inner?.message || ""))) return accQuery(itemsPath(ITEM_COLUMNS), token);
+            if (/opening_rate/i.test(String(inner?.message || ""))) return pagedQuery(itemsPath(ITEM_COLUMNS), token);
             throw inner;
           }
-          return accQuery(itemsPath(`${ITEM_COLUMNS},opening_rate`), token).catch(older => {
+          return pagedQuery(itemsPath(`${ITEM_COLUMNS},opening_rate`), token).catch(older => {
             if (!/opening_rate/i.test(String(older?.message || ""))) throw older;
-            return accQuery(itemsPath(ITEM_COLUMNS), token);
+            return pagedQuery(itemsPath(ITEM_COLUMNS), token);
           });
         });
       }
       if (/brand|barcode/i.test(message)) {
-        return accQuery(itemsPath(`${ITEM_COLUMNS},opening_rate`), token).catch(inner => {
+        return pagedQuery(itemsPath(`${ITEM_COLUMNS},opening_rate`), token).catch(inner => {
           if (!/opening_rate/i.test(String(inner?.message || ""))) throw inner;
-          return accQuery(itemsPath(ITEM_COLUMNS), token);
+          return pagedQuery(itemsPath(ITEM_COLUMNS), token);
         });
       }
-      if (/opening_rate/i.test(message)) return accQuery(itemsPath(ITEM_COLUMNS), token);
+      if (/opening_rate/i.test(message)) return pagedQuery(itemsPath(ITEM_COLUMNS), token);
       throw err;
     })
     .then(rows => (rows || []).map(mapItem)),
@@ -1147,12 +1147,22 @@ export const upsertItem = (token, form) => {
     error.cause = err;
     return error;
   };
+  const duplicateSku = err => {
+    const text = `${err?.message || ""} ${err?.details || ""}`;
+    if (!/acc_items_company_id_sku_key/i.test(text)) return err;
+    const sku = String(form.sku || "").trim().toUpperCase();
+    const error = new Error(`Item code / SKU ${sku} is already used by another item in this company (it may be inactive). Search for ${sku} in Items, or use a different code.`);
+    error.code = "DUPLICATE_SKU";
+    error.cause = err;
+    return error;
+  };
   return wrap(accRpc("acc_upsert_item", withPack, token)).catch(err => {
     const message = String(err?.message || err?.details || "");
+    if (/acc_items_company_id_sku_key/i.test(`${message} ${err?.details || ""}`)) throw duplicateSku(err);
     if (!/pack_contains|input_pack_contains|Could not find the function.*acc_upsert_item/i.test(message)) throw err;
     if (packEnabled) throw packMigrationError(err);
     // DBs without 119 still accept the older signature when pack contents are unused.
-    return wrap(accRpc("acc_upsert_item", baseArgs, token));
+    return wrap(accRpc("acc_upsert_item", baseArgs, token)).catch(inner => { throw duplicateSku(inner); });
   });
 };
 

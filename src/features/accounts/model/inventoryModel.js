@@ -602,7 +602,12 @@ export function itemizedEntryDraft({
   if (!config.returnKind && settlement === "credit" && !partyId) {
     throw new Error(`Choose the ${config.partyLabel}`);
   }
-  const aggregate = aggregateItemizedGst(itemLines, { intra, taxInclusive: gstEnabled ? taxInclusive : false });
+  // A company that is not GST registered cannot charge GST: items keep their rate in the
+  // catalogue, but the bill carries no tax (the voucher already posts only the taxable
+  // value). Without this, item lines kept CGST/SGST/IGST amounts and the bill printed
+  // "IGST Rs.414" under a total that did not include it.
+  const taxableLines = gstEnabled ? itemLines : (itemLines || []).map(line => ({ ...line, gstRate: 0 }));
+  const aggregate = aggregateItemizedGst(taxableLines, { intra, taxInclusive: gstEnabled ? taxInclusive : false });
   if (!(aggregate.taxable > 0)) throw new Error("Enter an amount greater than zero");
   const description = String(narration || "").trim();
   const invoiceDue = !config.returnKind && settlement === "credit" ? (dueDate || addDaysIso(date, 7)) : null;

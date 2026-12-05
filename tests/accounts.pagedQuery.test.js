@@ -49,3 +49,21 @@ test("voucher item lines and stock movements load through pagedQuery", () => {
   assert.match(stockSection, /pagedQuery\(stockMovementsPath/);
   assert.doesNotMatch(stockSection, /limit=20000/);
 });
+
+test("items and parties load through pagedQuery so large catalogs are complete", () => {
+  // Bug: a company with >1,000 items (e.g. after an import) silently lost the tail of the
+  // A–Z list ("Sugar"), so the item looked missing and the save hit the raw
+  // acc_items_company_id_sku_key unique-constraint error.
+  const loadItems = repoSrc.slice(repoSrc.indexOf("export const loadItems"), repoSrc.indexOf("export const upsertItem"));
+  assert.doesNotMatch(loadItems, /accQuery\(itemsPath\(/);
+  assert.match(loadItems, /pagedQuery\(itemsPath\(/);
+  const loadParties = repoSrc.slice(repoSrc.indexOf("export const loadParties"), repoSrc.indexOf("const migration081Error"));
+  assert.doesNotMatch(loadParties, /accQuery\(partiesPath\(/);
+  assert.match(loadParties, /pagedQuery\(partiesPath\(/);
+  assert.match(repoSrc, /order=name\.asc,id\.asc/);
+});
+
+test("duplicate SKU saves show a readable message, not the raw constraint name", () => {
+  assert.match(repoSrc, /acc_items_company_id_sku_key/);
+  assert.match(repoSrc, /code = "DUPLICATE_SKU"/);
+});

@@ -85,17 +85,31 @@ export function buildOfflineReceiptInvoice({
     Number(bill.payload?.totals?.taxable)
     || itemLines.reduce((sum, line) => sum + Number(line.amount || 0), 0),
   );
-  const cgst = roundMoney(rawLines.reduce((sum, line) => sum + Number(line.cgstAmount || 0), 0));
-  const sgst = roundMoney(rawLines.reduce((sum, line) => sum + Number(line.sgstAmount || 0), 0));
-  const igst = roundMoney(rawLines.reduce((sum, line) => sum + Number(line.igstAmount || 0), 0));
-  const tax = roundMoney(Number(bill.payload?.totals?.tax) || cgst + sgst + igst);
-  const amount = roundMoney(Number(bill.amount || bill.payload?.totals?.total || taxable + tax));
+  const lineCgst = roundMoney(rawLines.reduce((sum, line) => sum + Number(line.cgstAmount || 0), 0));
+  const lineSgst = roundMoney(rawLines.reduce((sum, line) => sum + Number(line.sgstAmount || 0), 0));
+  const lineIgst = roundMoney(rawLines.reduce((sum, line) => sum + Number(line.igstAmount || 0), 0));
+  const lineTax = roundMoney(Number(bill.payload?.totals?.tax) || lineCgst + lineSgst + lineIgst);
+  const amount = roundMoney(Number(bill.amount || bill.payload?.totals?.total || taxable + lineTax));
+  // Bills charged by a non-GST company before the fix kept per-item GST amounts that were
+  // never charged (the bill total is just the taxable value). Print no tax for those.
+  const taxCharged = !(lineTax > 0 && amount > 0 && amount - taxable < lineTax - 1);
+  const cgst = taxCharged ? lineCgst : 0;
+  const sgst = taxCharged ? lineSgst : 0;
+  const igst = taxCharged ? lineIgst : 0;
+  const tax = taxCharged ? lineTax : 0;
   const customerName = bill.customerName || bill.payload?.customerName || "Cash customer";
   const customerPhone = bill.customerPhone || bill.payload?.customerPhone || "";
   // Khata sale: nothing was collected at the till, so the bill shows the full amount as
   // balance and (when the shop has UPI set up) a QR to pay it. A paid bill gets no QR —
   // it was already collected, and a QR would only invite paying twice.
-  const onCredit = bill.payload?.settlement === "credit" && bill.payload?.kind !== "credit_note";
+  // Bills charged before `settlement` was stored on the payload only say "Khata" in the
+  // Counter narration ("Counter sale · Till 1 · … · Khata · Customer"); read that so
+  // reprints of those bills show the balance due instead of "paid".
+  const storedSettlement = bill.payload?.settlement;
+  const narrationSaysKhata = /(?:^|·)\s*Khata\s*(?:·|$)/i.test(String(bill.payload?.narration || ""));
+  const onCredit = (storedSettlement === "credit" || (storedSettlement == null && narrationSaysKhata))
+    && bill.payload?.kind !== "credit_note"
+    && bill.payload?.voucherType !== "credit_note";
   const invoiceNumber = bill.offlineRef || bill.id;
   const upiLink = onCredit && showUpiQr !== false && isValidUpiId(upiId) && amount > 0
     ? upiPayLink({ upiId, payeeName: upiPayeeName || companyName, amount, note: invoiceNumber })
@@ -145,7 +159,7 @@ export function buildOfflineReceiptInvoice({
     upiId: upiLink || shopUpiLink ? upiId : "",
     showUpiQr: Boolean(upiLink || shopUpiLink),
     shopUpiLink,
-    itemLines,
+    itemLines: taxCharged ? itemLines : itemLines.map(line => ({ ...line, gstRate: 0 })),
     companyName,
     companyLegalName: "",
     companyAddress,
