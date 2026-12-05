@@ -1221,21 +1221,33 @@ export function AccountsModule({ token, close, onOpenCashbook, logout, workspace
     if (previous !== next) await setItemOpeningRate(token, itemId, next);
   };
 
-  const importItems = async rows => {
+  // Saves several items at once (each item is its own RPC) so a few hundred rows from another
+  // app finish in a minute or two instead of one round trip after another. Categories are
+  // created first so parallel rows never race to create the same one.
+  const IMPORT_PARALLEL = 6;
+  const importItems = async (rows, onProgress) => {
     setSaving(true);
     setError("");
     const categoryIds = new Map(itemCategories.map(category => [category.name.trim().toLowerCase(), category.id]));
     let imported = 0;
+    let done = 0;
     const failed = [];
+    const total = rows.length;
+    onProgress?.({ done: 0, total });
     try {
       for (const row of rows) {
+        const name = String(row.categoryName || "").trim();
+        const key = name.toLowerCase();
+        if (!key || categoryIds.has(key)) continue;
         try {
-          let categoryId = null;
-          const categoryKey = row.categoryName.trim().toLowerCase();
-          if (categoryKey) {
-            if (!categoryIds.has(categoryKey)) categoryIds.set(categoryKey, await upsertItemCategory(token, { name: row.categoryName.trim() }));
-            categoryId = categoryIds.get(categoryKey) || null;
-          }
+          categoryIds.set(key, await upsertItemCategory(token, { name }));
+        } catch {
+          categoryIds.set(key, null); // the item still imports, just without a category
+        }
+      }
+      const saveRow = async row => {
+        try {
+          const categoryId = categoryIds.get(String(row.categoryName || "").trim().toLowerCase()) || null;
           const itemId = await upsertItem(token, { ...row, categoryId });
           if (row.itemType === "product" && row.openingRate !== "" && typeof itemId === "string") {
             await setItemOpeningRate(token, itemId, row.openingRate);
@@ -1243,12 +1255,25 @@ export function AccountsModule({ token, close, onOpenCashbook, logout, workspace
           imported += 1;
         } catch (err) {
           failed.push(`${row.sku}: ${err?.message || "could not save"}`);
+        } finally {
+          done += 1;
+          onProgress?.({ done, total });
         }
-      }
+      };
+      let next = 0;
+      const worker = async () => {
+        while (next < rows.length) {
+          const row = rows[next];
+          next += 1;
+          await saveRow(row);
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(IMPORT_PARALLEL, rows.length) }, worker));
       if (failed.length) setError(`Some items were not imported. ${failed.slice(0, 3).join("; ")}${failed.length > 3 ? ` and ${failed.length - 3} more` : ""}`);
       if (imported) await refresh();
     } finally {
       setSaving(false);
+      onProgress?.(null);
     }
     return `${imported} item${imported === 1 ? "" : "s"} imported.${failed.length ? ` ${failed.length} failed.` : ""}`;
   };

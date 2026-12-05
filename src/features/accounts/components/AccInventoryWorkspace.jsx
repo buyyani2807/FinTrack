@@ -64,6 +64,7 @@ export function AccInventoryWorkspace({
   const [importStatus, setImportStatus] = useState("");
   // What was read from the uploaded file (sheet, header row, column mapping) so the mapping can be changed.
   const [importSource, setImportSource] = useState(null);
+  const [importProgress, setImportProgress] = useState(null);
 
   const products = useMemo(() => items.filter(item => item.itemType !== "service"), [items]);
   const valuation = useMemo(
@@ -168,7 +169,7 @@ export function AccInventoryWorkspace({
 
   const runImport = async () => {
     if (!importPlan?.toCreate.length) return;
-    const status = await onImportItems(importPlan.toCreate);
+    const status = await onImportItems(importPlan.toCreate, setImportProgress);
     setImportStatus(status || "");
     setImportPlan(null);
     setImportSource(null);
@@ -275,6 +276,7 @@ export function AccInventoryWorkspace({
         importPlan={importPlan}
         setImportPlan={setImportPlan}
         importSource={importSource}
+        importProgress={importProgress}
         remapImport={remapImport}
         clearImport={clearImport}
         runImport={runImport}

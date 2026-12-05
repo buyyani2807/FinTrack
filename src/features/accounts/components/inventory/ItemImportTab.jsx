@@ -44,7 +44,7 @@ function ColumnMapping({ importSource, remapImport, saving }) {
 
 export function ItemImportTab({
   canEdit, saving, readImportFile, importPlan, setImportPlan, runImport, importStatus, items = [], industry = "",
-  importSource = null, remapImport, clearImport,
+  importSource = null, remapImport, clearImport, importProgress = null,
 }) {
   const [sourceId, setSourceId] = useState("");
   const source = ITEM_IMPORT_SOURCES.find(entry => entry.id === sourceId);
@@ -99,9 +99,10 @@ export function ItemImportTab({
         </AccTable>}
         {importPlan.toCreate.length > 20 && <p className="small">Showing the first 20 of {importPlan.toCreate.length}.</p>}
         <div className="tabs spacer">
-          <button type="button" className="btn" onClick={cancel}>Cancel</button>
-          <button type="button" className="btn primary" disabled={saving || !importPlan.toCreate.length} onClick={runImport}>{saving ? "Importing…" : `Import ${importPlan.toCreate.length}`}</button>
+          <button type="button" className="btn" onClick={cancel} disabled={Boolean(importProgress)}>Cancel</button>
+          <button type="button" className="btn primary" disabled={saving || !importPlan.toCreate.length} onClick={runImport}>{importProgress ? `Importing ${importProgress.done} of ${importProgress.total}…` : saving ? "Importing…" : `Import ${importPlan.toCreate.length}`}</button>
         </div>
+        {importProgress && <p className="small" role="status">Keep this tab open until the import finishes.</p>}
       </div>}
       {importStatus && <p className="small spacer">{importStatus}</p>}
     </>
