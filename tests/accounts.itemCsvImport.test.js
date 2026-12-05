@@ -152,3 +152,11 @@ test("Tally Masters XML stock items become item rows", () => {
   assert.equal(rows[1].categoryName, "");
   assert.equal(rows[1].sku, "LABOUR");
 });
+
+test("a brand or category that only repeats the item name is left blank", () => {
+  const rows = parseItemCsv("Item Name,Brand,Category\n5 STAR RICE,5 star rice,5 STAR RICE\nSoap,Lux,Bath\n");
+  assert.equal(rows[0].brand, "");
+  assert.equal(rows[0].categoryName, "");
+  assert.equal(rows[1].brand, "Lux");
+  assert.equal(rows[1].categoryName, "Bath");
+});

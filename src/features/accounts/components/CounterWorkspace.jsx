@@ -618,10 +618,14 @@ export function CounterWorkspace({
       if (!label) continue;
       counts.set(label, (counts.get(label) || 0) + 1);
     }
-    return [...counts.entries()]
+    // A chip is only useful when it groups items: one-item labels (often the item's own name
+    // copied into brand/category by an import) would just repeat the list as clutter.
+    const groups = [...counts.entries()]
+      .filter(([, count]) => count >= 2)
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .slice(0, 16)
+      .slice(0, 12)
       .map(([label]) => label);
+    return groups.length >= 2 ? groups : [];
   }, [workingItems, categoryNameById]);
   const categoryItems = useMemo(() => {
     if (!categoryFilter) return [];

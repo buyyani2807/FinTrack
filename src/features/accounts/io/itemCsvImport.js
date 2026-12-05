@@ -194,17 +194,22 @@ function toItemRow(raw) {
   if (!openingRate && openingValue > 0 && Number(openingStock) > 0) {
     openingRate = String(Math.round((openingValue / Number(openingStock)) * 100) / 100);
   }
+  // Some exports repeat the item name in the brand or group column; that is not a real grouping.
+  const sameAsName = value => {
+    const text = String(value || "").trim();
+    return text && text.toLowerCase() === name.toLowerCase() ? "" : text;
+  };
   return {
     rowNumber: raw.rowNumber,
     itemType: /serv/i.test(String(raw.itemType || "")) ? "service" : "product",
     name,
     sku: skuRaw.toUpperCase(),
     barcode,
-    brand: String(raw.brand || "").trim(),
+    brand: sameAsName(raw.brand),
     batchNo: String(raw.batchNo || "").trim(),
     expiryDate: isoDate(raw.expiryDate),
     unit: unitFor(raw.unit),
-    categoryName: String(raw.category || "").trim(),
+    categoryName: sameAsName(raw.category),
     sellingPrice: numberIn(raw.sellingPrice) || "0",
     purchasePrice: numberIn(raw.purchasePrice) || "0",
     gstRate: gstRateIn(raw.gstRate) || "0",

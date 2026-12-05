@@ -8256,6 +8256,18 @@
   justify-content: flex-start;
   max-width: none;
   margin-top: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.accounts-dashboard .counter-browse .counter-category-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.accounts-dashboard .counter-browse .counter-category-chip {
+  flex: 0 0 auto;
 }
 
 .accounts-dashboard .counter-browse-list {
