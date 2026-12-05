@@ -1,3 +1,4 @@
+import { dailyLoansFinishedOn } from "./reports.js";
 import { formatInr } from "../../../lib/formatMoney.js";
 import { paymentValue } from "../../receipts/model/receiptModel.js";
 import { buildMonthlyUpcoming } from "../../receipts/model/upcomingPayments.js";
@@ -45,7 +46,9 @@ const scoreForLoan = (loan, asOf) => {
 export function buildDailyFinanceFacts(loans = [], { asOf, isOwner = true } = {}) {
   const today = asOf;
   const rows = collectableDaily(loans);
-  const dueTodayRows = rows.filter(loan => isDailyCollectionDueOn(loan, today));
+  // A customer whose payment today cleared the account is no longer collectable, but today's
+  // money still counts as collected today.
+  const dueTodayRows = [...rows.filter(loan => isDailyCollectionDueOn(loan, today)), ...dailyLoansFinishedOn(loans, today, loanBalance)];
   const expectedToday = dueTodayRows.reduce((sum, loan) => sum + Number(loan.dailyCollection || 0), 0);
   const collectedToday = dueTodayRows.reduce((sum, loan) => sum + receivedOn(loan, today), 0);
   const pendingToday = Math.max(0, expectedToday - collectedToday);

@@ -51,3 +51,35 @@ test("profit and loss csv includes filters, totals, and detail rows", () => {
   assert.equal(rows[15][8], 12000);
   assert.deepEqual(rows[17], ["Total", "", "", 108500, 13800, 106700, 12000, 0, 12000]);
 });
+
+test("an account cleared on the report date stays in that day's collection report", async () => {
+  const { loanBalance, loanStatus } = await import("../src/features/finance/model/loanState.js");
+  const { dailyLoansFinishedOn } = await import("../src/features/finance/model/reports.js");
+  const day = "2026-12-05";
+  const cleared = {
+    id: "d9", kind: "daily", status: "active", customerName: "Ravi", collectionAmount: 1000, dailyCollection: 100,
+    startDate: "2026-09-01", transactions: [{ date: "2026-12-04", amount: 600 }, { date: day, amount: 400 }],
+  };
+  const open = { ...cleared, id: "d10", customerName: "Sita", transactions: [{ date: "2026-12-04", amount: 100 }] };
+  assert.equal(loanBalance(cleared), 0);
+  assert.equal(loanStatus(cleared), "completed");
+  const report = filterCollectionReportAccounts([cleared, open], { kind: "daily", customer: "", statusOf: loanStatus, date: day });
+  assert.deepEqual(report.map(row => row.id).sort(), ["d10", "d9"].filter(id => id === "d9" || loanStatus(open) === "active").sort());
+  assert.ok(report.some(row => row.id === "d9"), "paid-off account is in the day's report");
+  // Another day: the completed account is not listed.
+  assert.ok(!filterCollectionReportAccounts([cleared], { kind: "daily", customer: "", statusOf: loanStatus, date: "2026-12-06" }).length);
+  assert.deepEqual(dailyLoansFinishedOn([cleared, open], day, loanBalance).map(row => row.id), ["d9"]);
+  // A closed account that paid today also counts; an active one with balance does not.
+  assert.deepEqual(dailyLoansFinishedOn([{ ...open, status: "closed", transactions: [{ date: day, amount: 50 }] }], day, loanBalance).length, 1);
+});
+
+test("today's collected figure includes a payment that cleared the account", async () => {
+  const { buildDailyFinanceFacts } = await import("../src/features/finance/model/financeIntelligence.js");
+  const day = "2026-12-05";
+  const cleared = {
+    id: "d9", kind: "daily", status: "active", customerName: "Ravi", collectionAmount: 1000, dailyCollection: 100,
+    startDate: "2026-09-01", transactions: [{ date: "2026-12-04", amount: 600 }, { date: day, amount: 400 }],
+  };
+  const facts = buildDailyFinanceFacts([cleared], { asOf: day });
+  assert.equal(facts.collectedToday, 400);
+});

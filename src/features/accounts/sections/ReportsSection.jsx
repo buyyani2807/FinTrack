@@ -22,6 +22,7 @@ import { ProfitLossReport } from "./reports/ProfitLossReport.jsx";
 import { BalanceSheetReport } from "./reports/BalanceSheetReport.jsx";
 import { DayBookReport } from "./reports/DayBookReport.jsx";
 import { DateSortedVoucherTable } from "./reports/DateSortedVoucherTable.jsx";
+import { SalesCashierReport } from "./reports/SalesCashierReport.jsx";
 import { GstReport } from "./reports/GstReport.jsx";
 import { Gstr2Report } from "./reports/Gstr2Report.jsx";
 import { LedgerReport } from "./reports/LedgerReport.jsx";
@@ -172,10 +173,10 @@ export function ReportsSection({
       {section === "reports" && reportTab === "sales" && (
         <>
           <ReportPlainSpeak reportId="sales" insight={countInsight(salesRows, "sales vouchers", "sales voucher")} />
-          <DateSortedVoucherTable
+          <SalesCashierReport
             rows={salesRows}
-            voucherType="sales"
-            empty="No sales vouchers in this period."
+            accounts={visibleAccounts}
+            range={range}
             onViewDocument={onViewDocument}
             canEditBill={canEditBill}
             onEditBill={onEditBill}

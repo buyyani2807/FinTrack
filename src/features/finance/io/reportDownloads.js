@@ -21,16 +21,16 @@ export const expectedCollectionOnDate = (loan, reportDate) => loan.kind === "dai
   ? Number(loan.dailyCollection || 0)
   : Math.round(monthlyBalance(loan, reportDate) * annualRate(loan, reportDate) / 100);
 export const downloadDailyReport = (loans, reportDate) => {
-  if (!loans.length) throw new Error("No active customers match these filters.");
+  if (!loans.length) throw new Error("No customers match these filters.");
   const rows = loans.map(loan => {
     const transactions = loan.transactions.filter(t => t.date === reportDate);
     const actual = transactions.reduce((sum, t) => sum + paymentValue(loan, t), 0);
     const expected = expectedCollectionOnDate(loan, reportDate);
-    return [loan.customerName, expected, actual, loanBalance(loan), actual ? "Collected" : "Not collected", transactions.map(paymentModeLabel).join("; ") || "—", transactions.reduce((sum, t) => sum + Number(t.cashAmount || 0), 0), transactions.reduce((sum, t) => sum + Number(t.upiAmount || 0), 0), transactions.map(t => t.collectorName || "Financier/Admin").join("; ") || "—", transactions.map(t => t.notes).filter(Boolean).join("; ") || "—"];
+    return [loan.customerName, expected, actual, loanBalance(loan), actual ? (loanBalance(loan) <= 0 ? "Collected · account completed" : "Collected") : "Not collected", transactions.map(paymentModeLabel).join("; ") || "—", transactions.reduce((sum, t) => sum + Number(t.cashAmount || 0), 0), transactions.reduce((sum, t) => sum + Number(t.upiAmount || 0), 0), transactions.map(t => t.collectorName || "Financier/Admin").join("; ") || "—", transactions.map(t => t.notes).filter(Boolean).join("; ") || "—"];
   });
   const totalExpected = rows.reduce((sum, row) => sum + Number(row[1] || 0), 0);
   const total = rows.reduce((sum, row) => sum + Number(row[2] || 0), 0);
-  downloadCsv(`fintrack-collection-report-${reportDate}.csv`, [["MyFinTracker Collection Report"], ["Report date", reportDate], ["Account status", "Active only"], ["Accounts in report", loans.length], ["Expected collection", totalExpected], ["Total collected", total], [], ["Customer", "Expected collection", "Actual collected", "Outstanding", "Collection status", "Payment mode", "Cash amount", "UPI amount", "Collected by", "Notes/comments"], ...rows, [], ["Total", totalExpected, total]]);
+  downloadCsv(`fintrack-collection-report-${reportDate}.csv`, [["MyFinTracker Collection Report"], ["Report date", reportDate], ["Account status", "Active, plus accounts paid on this date"], ["Accounts in report", loans.length], ["Expected collection", totalExpected], ["Total collected", total], [], ["Customer", "Expected collection", "Actual collected", "Outstanding", "Collection status", "Payment mode", "Cash amount", "UPI amount", "Collected by", "Notes/comments"], ...rows, [], ["Total", totalExpected, total]]);
 };
 export const downloadProfitLossReport = (loans, { kind, status, customer, generatedOn }) => {
   if (!loans.length) throw new Error("No accounts match these filters.");

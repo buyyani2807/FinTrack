@@ -1,10 +1,23 @@
-export function filterCollectionReportAccounts(loans, { kind = "all", customer = "", statusOf }) {
+export const paidOnDate = (loan, date) => Boolean(date) && (loan?.transactions || []).some(transaction => transaction.date === date);
+
+/**
+ * Active accounts, plus any account that received a payment on the report date — a customer
+ * who cleared their balance that day (now completed / closed) still paid money that day.
+ */
+export function filterCollectionReportAccounts(loans, { kind = "all", customer = "", statusOf, date = "" }) {
   const q = String(customer || "").trim().toLowerCase();
   return (loans || []).filter(loan => {
     if (kind !== "all" && loan.kind !== kind) return false;
     if (q && !String(loan.customerName || "").toLowerCase().includes(q)) return false;
-    return statusOf(loan) === "active";
+    return statusOf(loan) === "active" || paidOnDate(loan, date);
   });
+}
+
+/** Daily accounts no longer open (balance cleared, closed) that took a payment on this date. */
+export function dailyLoansFinishedOn(loans, date, balanceOf) {
+  return (loans || []).filter(loan => loan.kind === "daily"
+    && !(loan.status === "active" && balanceOf(loan) > 0)
+    && paidOnDate(loan, date));
 }
 
 export function filterProfitLossAccounts(loans, { kind = "all", status = "all", customer = "", statusOf }) {

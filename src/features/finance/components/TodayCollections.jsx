@@ -7,6 +7,7 @@ import { byCollectionOrderThenName } from "../model/collectionOrder";
 import { dailyBalance, isDailyCollectionDueOn, loanBalance, monthlyBalance, monthlyCollectionDue, today } from "../model/loanState.js";
 import { paymentValue } from "../model/paymentFormat.js";
 import { receivedByMode } from "../model/paymentSplit.js";
+import { dailyLoansFinishedOn, paidOnDate } from "../model/reports.js";
 
 export function DashboardDragHandle({ index, customerName, loanId, startTouchDrag, moveTouchDrag, finishTouchDrag, cancelTouchDrag }) {
   return <td
@@ -71,7 +72,7 @@ export function TodayCollectionRouteTable({
           const balance = monthly ? monthlyBalance(loan) : dailyBalance(loan);
           const statusLabel = monthly
             ? (monthlyDue.pending ? "Pending" : monthlyDue.settled ? "Collected" : "Not due")
-            : (!dueEligible ? "Starts tomorrow" : paid ? "Collected" : "Pending");
+            : (balance <= 0 && paidToday(loan) ? "Completed today" : !dueEligible ? "Starts tomorrow" : paid ? "Collected" : "Pending");
           const showCollect = canCollect && (monthly
             ? monthlyDue.pending && loan.status === "active"
             : dueEligible && !paid && loan.status === "active");
@@ -135,7 +136,10 @@ export function TodayCollections({
   const monthlyLoans = activeLoans.filter(loan => loan.kind === "monthly");
   const paidToday = loan => loan.transactions.some(transaction => transaction.date === today());
   const asOf = today();
-  const dailyDueLoans = dailyLoans.filter(loan => isDailyCollectionDueOn(loan));
+  // Accounts finished today (last payment cleared the balance) are no longer "active", but the
+  // money came in today: keep them in the counts, the list and Received today.
+  const finishedTodayDaily = (kind === "monthly" ? [] : dailyLoansFinishedOn(loans, asOf, loanBalance));
+  const dailyDueLoans = [...dailyLoans.filter(loan => isDailyCollectionDueOn(loan)), ...finishedTodayDaily];
   const monthlyDueStates = monthlyLoans.map(loan => ({ loan, due: monthlyCollectionDue(loan, asOf) }));
   const monthlyPending = monthlyDueStates.filter(row => row.due.pending);
   const monthlySettled = monthlyDueStates.filter(row => row.due.settled);
@@ -143,14 +147,14 @@ export function TodayCollections({
   const dueAccountCount = dailyDueLoans.length + monthlyPending.length + monthlySettled.length;
   const expectedToday = dailyDueLoans.reduce((sum, loan) => sum + loan.dailyCollection, 0)
     + monthlyPending.reduce((sum, row) => sum + row.due.amount, 0);
-  const todaysPayments = activeLoans.flatMap(loan => loan.transactions
+  const todaysPayments = (loans || []).filter(loan => paidOnDate(loan, asOf)).flatMap(loan => loan.transactions
     .filter(transaction => transaction.date === today())
     .map(transaction => ({ mode: transaction.mode, amount: paymentValue(loan, transaction), cashAmount: transaction.cashAmount, upiAmount: transaction.upiAmount })));
   const receivedToday = todaysPayments.reduce((sum, payment) => sum + payment.amount, 0);
   const receivedSplit = receivedByMode(todaysPayments);
   const dueCardLabel = kind === "daily" ? "Daily due" : kind === "monthly" ? "Monthly due" : "Daily + monthly due";
   const matchesSearch = loan => `${loan.customerName} ${loan.phone} ${loan.address || ""}`.toLowerCase().includes(search.trim().toLowerCase());
-  const shownDailyLoans = dailyLoans.filter(matchesSearch).sort(byCollectionOrderThenName);
+  const shownDailyLoans = [...dailyLoans, ...finishedTodayDaily].filter(matchesSearch).sort(byCollectionOrderThenName);
   const shownMonthlyLoans = monthlyLoans.filter(matchesSearch).sort(byCollectionOrderThenName);
   const copilot = buildCollectionCopilot(activeLoans, { kind, asOf: today(), isOwner, businessName });
   const routeTableProps = {
