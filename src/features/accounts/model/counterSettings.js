@@ -222,27 +222,76 @@ export function saveDayClose(companyId, date, payload, tillId = "till-1") {
   }
 }
 
-export function readCounterSession(companyId) {
-  if (!companyId || typeof sessionStorage === "undefined") return { cashierName: "" };
+// Cashier name is remembered per login and company (localStorage), so it survives closing the
+// tab or browser. The old per-tab sessionStorage value is still read once as a fallback.
+const cashierKey = (companyId, userId) => `fintrack-accounts-counter-cashier-v2:${userId || "anon"}:${companyId || "none"}`;
+
+/** The signed-in user's id from an access token (JWT "sub"), or "". */
+export function userIdFromToken(token) {
   try {
+    const part = String(token || "").split(".")[1];
+    if (!part) return "";
+    const json = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/")));
+    return String(json?.sub || "");
+  } catch {
+    return "";
+  }
+}
+
+export function readCounterSession(companyId, userId = "") {
+  if (!companyId) return { cashierName: "" };
+  try {
+    if (typeof localStorage !== "undefined") {
+      const saved = localStorage.getItem(cashierKey(companyId, userId));
+      if (saved != null) return { cashierName: String(JSON.parse(saved)?.cashierName || "").trim() };
+    }
+  } catch { /* fall through */ }
+  try {
+    if (typeof sessionStorage === "undefined") return { cashierName: "" };
     const raw = sessionStorage.getItem(sessionKey(companyId));
     if (!raw) return { cashierName: "" };
-    const parsed = JSON.parse(raw);
-    return { cashierName: String(parsed?.cashierName || "").trim() };
+    return { cashierName: String(JSON.parse(raw)?.cashierName || "").trim() };
   } catch {
     return { cashierName: "" };
   }
 }
 
-export function saveCounterSession(companyId, next = {}) {
-  if (!companyId || typeof sessionStorage === "undefined") return { cashierName: "" };
+export function saveCounterSession(companyId, next = {}, userId = "") {
+  const row = { cashierName: String(next.cashierName || "").trim() };
+  if (!companyId) return row;
   try {
-    const row = { cashierName: String(next.cashierName || "").trim() };
-    sessionStorage.setItem(sessionKey(companyId), JSON.stringify(row));
-    return row;
+    if (typeof localStorage !== "undefined") localStorage.setItem(cashierKey(companyId, userId), JSON.stringify(row));
+  } catch { /* storage full or blocked */ }
+  return row;
+}
+
+/** Whether a cashier name is saved on this device for the login (even an empty one). */
+export function hasSavedCounterSession(companyId, userId = "") {
+  try {
+    return typeof localStorage !== "undefined" && localStorage.getItem(cashierKey(companyId, userId)) != null;
   } catch {
-    return { cashierName: String(next.cashierName || "").trim() };
+    return false;
   }
+}
+
+// Delivery people typed on Counter bills, newest first, for quick picking.
+const deliveryKey = companyId => `fintrack-accounts-counter-delivery-v1:${companyId || "none"}`;
+
+export function readDeliveryNames(companyId) {
+  try {
+    const list = JSON.parse(localStorage.getItem(deliveryKey(companyId)) || "[]");
+    return Array.isArray(list) ? list.filter(name => typeof name === "string" && name.trim()).slice(0, 12) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function rememberDeliveryName(companyId, name) {
+  const clean = String(name || "").trim();
+  if (!companyId || !clean) return readDeliveryNames(companyId);
+  const next = [clean, ...readDeliveryNames(companyId).filter(row => row.toLowerCase() !== clean.toLowerCase())].slice(0, 12);
+  try { localStorage.setItem(deliveryKey(companyId), JSON.stringify(next)); } catch { /* ignore */ }
+  return next;
 }
 
 export function roleLabel(role) {

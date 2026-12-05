@@ -121,6 +121,8 @@ export function buildOfflineReceiptInvoice({
     customerGstin: "",
     customerAddress: "",
     cashier: bill.cashierName || "",
+    deliveryPerson: bill.deliveryPerson
+      || (String(bill.payload?.narration || "").match(/(?:^|·)\s*Delivery\s+([^·]+)/i)?.[1] || "").trim(),
     tillLabel: bill.tillLabel || "",
     narration: [
       bill.payload?.narration || "",

@@ -174,6 +174,7 @@ export function buildCounterWhatsAppReceipt({
   companyGstin = "",
   companyAddress = "",
   cashierName = "",
+  deliveryName = "",
   billNo = "",
   isReturn = false,
   isCredit = false,
@@ -219,6 +220,7 @@ export function buildCounterWhatsAppReceipt({
     nameLine,
     dateLabel ? `Date: ${dateLabel}` : "",
     cashierName ? `Cashier: ${cashierName}` : "",
+    deliveryName ? `Delivery by: ${deliveryName}` : "",
     billNo ? `${billNoLabel}: ${billNo}` : "",
     WA_RULE,
   ].filter(Boolean);

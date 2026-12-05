@@ -8671,3 +8671,11 @@
   margin: 6px 0 0;
   padding-left: 18px;
 }
+
+.accounts-dashboard .counter-edit-banner {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--warn-soft, #fff6e5);
+  border: 1px solid var(--warn-line, #f0d9a8);
+}

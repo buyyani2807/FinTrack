@@ -24,7 +24,7 @@ import {
   sellUnitChoices,
 } from "../model/inventoryModel.js";
 import { resolveItemRate } from "../model/priceLists.js";
-import { cancelVoucher, listCounterCashMovements, postVoucher, requestCounterOverride, upsertCounterDayClose } from "../data/accountingRepository.js";
+import { cancelVoucher, listCounterCashMovements, loadCounterCashierName, postVoucher, requestCounterOverride, saveCounterCashierName, upsertCounterDayClose } from "../data/accountingRepository.js";
 import { SupervisorPinDialog } from "./SupervisorPinDialog.jsx";
 import { CounterCameraScanner } from "./CounterCameraScanner.jsx";
 import { CounterCashDialog } from "./CounterCashDialog.jsx";
@@ -44,10 +44,14 @@ import {
 import {
   counterPrintFormatSpec,
   itemExpiryStatus,
+  hasSavedCounterSession,
   readCounterSession,
   readDayClose,
+  readDeliveryNames,
+  rememberDeliveryName,
   saveCounterSession,
   saveDayClose,
+  userIdFromToken,
 } from "../model/counterSettings.js";
 import { readCounterHolds, saveCounterHolds } from "../model/counterHolds.js";
 import { clearCounterDraft, readCounterDraft, saveCounterDraft } from "../model/counterDraft.js";
@@ -240,6 +244,11 @@ export function CounterWorkspace({
   const [countedCash, setCountedCash] = useState("");
   const [closeReason, setCloseReason] = useState("");
   const [cashierName, setCashierName] = useState("");
+  const [deliveryName, setDeliveryName] = useState("");
+  const [deliveryNames, setDeliveryNames] = useState([]);
+  // A posted khata bill loaded back into the till for correction (see startEdit).
+  const [editingBill, setEditingBill] = useState(null);
+  const userId = useMemo(() => userIdFromToken(token), [token]);
   const [reportDate, setReportDate] = useState(() => todayIso());
   const [reportTillScope, setReportTillScope] = useState("active"); // active | all
   const [online, setOnline] = useState(() => isBrowserOnline());
@@ -320,13 +329,24 @@ export function CounterWorkspace({
     [activeCompany, cachedCatalog, workspace],
   );
 
+  // Cashier name is kept per login: on this device, and on the account for other devices.
   useEffect(() => {
     if (!companyId) {
       setCashierName("");
-      return;
+      setDeliveryNames([]);
+      return undefined;
     }
-    setCashierName(readCounterSession(companyId).cashierName || "");
-  }, [companyId]);
+    setCashierName(readCounterSession(companyId, userId).cashierName || "");
+    setDeliveryNames(readDeliveryNames(companyId));
+    if (hasSavedCounterSession(companyId, userId) || !token) return undefined;
+    let alive = true;
+    loadCounterCashierName(token, companyId).then(name => {
+      if (!alive || name == null) return;
+      setCashierName(name);
+      saveCounterSession(companyId, { cashierName: name }, userId);
+    });
+    return () => { alive = false; };
+  }, [companyId, userId, token]);
 
   useEffect(() => {
     if (!companyId) {
@@ -398,6 +418,8 @@ export function CounterWorkspace({
     roundOff,
     walkInName,
     walkInPhone,
+    // An open bill edit is never saved as a draft: after a reload it would come back as a new bill.
+    editing: Boolean(editingBill),
   };
 
   useEffect(() => {
@@ -409,6 +431,10 @@ export function CounterWorkspace({
     const persist = () => {
       const draft = draftStateRef.current;
       if (!draft?.companyId || !draft.draftReady || !draft.lines.length) return;
+      if (draft.editing) {
+        clearCounterDraft(draft.companyId, draft.activeTillId);
+        return;
+      }
       saveCounterDraft(draft.companyId, draft.activeTillId, draft);
     };
     const id = window.setTimeout(persist, 250);
@@ -431,12 +457,13 @@ export function CounterWorkspace({
     roundOff,
     walkInName,
     walkInPhone,
+    editingBill,
   ]);
 
   useEffect(() => () => {
     const draft = draftStateRef.current;
     if (!draft?.companyId || !draft.draftReady) return;
-    if (!draft.lines.length) clearCounterDraft(draft.companyId, draft.activeTillId);
+    if (!draft.lines.length || draft.editing) clearCounterDraft(draft.companyId, draft.activeTillId);
     else saveCounterDraft(draft.companyId, draft.activeTillId, draft);
   }, []);
 
@@ -568,27 +595,32 @@ export function CounterWorkspace({
       note: `Counter ${tillLabel}`,
     });
   }, [tillMode, settlement, moneyMode, branding, chargeTotal, tillLabel, receivedUpi]);
+  // While editing a khata bill, the customer's balance leaves out the bill being replaced.
+  const khataVouchers = useMemo(
+    () => (editingBill ? (vouchers || []).filter(voucher => voucher.id !== editingBill.id) : vouchers),
+    [vouchers, editingBill],
+  );
   const khataRisk = useMemo(() => {
     if (settlement !== "credit" || !selectedParty) return null;
     return counterKhataRisk({
       accounts: workingAccounts,
-      vouchers,
+      vouchers: khataVouchers,
       parties,
       party: selectedParty,
       invoiceTotal: totals.total,
       today,
       settings: documentSettings || {},
     });
-  }, [settlement, selectedParty, workingAccounts, vouchers, parties, totals.total, today, documentSettings]);
+  }, [settlement, selectedParty, workingAccounts, khataVouchers, parties, totals.total, today, documentSettings]);
   const creditAdvice = khataRisk?.advice || null;
   // The customer's khata balance before this bill, printed as "Previous Balance" on the bill.
   // Taken at charge time and stored on the bill so reprints show the same figures.
   const customerPreviousBalance = useMemo(() => {
     if (!selectedParty || tillMode === "return") return null;
     if (khataRisk) return Number(khataRisk.outstanding || 0);
-    const risk = counterKhataRisk({ accounts: workingAccounts, vouchers, parties, party: selectedParty, invoiceTotal: 0, today, settings: {} });
+    const risk = counterKhataRisk({ accounts: workingAccounts, vouchers: khataVouchers, parties, party: selectedParty, invoiceTotal: 0, today, settings: {} });
     return risk ? Number(risk.outstanding || 0) : null;
-  }, [selectedParty, tillMode, khataRisk, workingAccounts, vouchers, parties, today]);
+  }, [selectedParty, tillMode, khataRisk, workingAccounts, khataVouchers, parties, today]);
   const changeDue = useMemo(() => {
     if (tillMode === "return" || settlement !== "paid" || moneyMode !== "cash") return null;
     return cashChangeDue(tenderedCash, chargeTotal);
@@ -605,9 +637,19 @@ export function CounterWorkspace({
     [chargeTotal, receivedCash, receivedUpi, receivedCard],
   );
   const splitInvalid = splitActive && !splitStatus.ok;
+  // Editing a bill: its own quantities go back on the shelf when the original is voided.
+  const stockForCharge = useMemo(() => {
+    if (!editingBill) return stockByItem;
+    const next = { ...stockByItem };
+    for (const line of voucherItemLines || []) {
+      if (line.voucherId !== editingBill.id || !line.itemId) continue;
+      next[line.itemId] = Number(next[line.itemId] ?? 0) + Number(line.quantity || 0);
+    }
+    return next;
+  }, [stockByItem, editingBill, voucherItemLines]);
   const oversellLines = useMemo(
-    () => (tillMode === "return" ? [] : counterOversellLines(chargeLines, stockByItem, workingItems)),
-    [tillMode, chargeLines, stockByItem, workingItems],
+    () => (tillMode === "return" ? [] : counterOversellLines(chargeLines, stockForCharge, workingItems)),
+    [tillMode, chargeLines, stockForCharge, workingItems],
   );
   const blockOversell = counterSettings?.blockOversell !== false;
   const categoryNameById = useMemo(
@@ -928,6 +970,8 @@ export function CounterWorkspace({
     setPaymentRef("");
     setWalkInName("");
     setWalkInPhone("");
+    setDeliveryName("");
+    setEditingBill(null);
     setError("");
   };
 
@@ -953,6 +997,10 @@ export function CounterWorkspace({
   };
 
   const holdBill = () => {
+    if (editingBill) {
+      setError("Save or cancel the bill edit before holding.");
+      return;
+    }
     if (!lines.length) {
       setError("Add items before holding a bill.");
       return;
@@ -978,7 +1026,7 @@ export function CounterWorkspace({
   const recallHold = holdId => {
     const hold = holds.find(row => row.id === holdId);
     if (!hold) return;
-    if (lines.length) {
+    if (lines.length || editingBill) {
       setError("Charge or hold the current bill before recalling another.");
       return;
     }
@@ -1016,6 +1064,7 @@ export function CounterWorkspace({
     amount: total,
     syncStatus: voucherId ? "posted" : "pending",
     previousBalance: isReturn ? null : previousBalance,
+    deliveryPerson: String(deliveryName || "").trim(),
     tillLabel,
     cashierName: cashierName || "",
     customerName: customer?.name || "",
@@ -1160,6 +1209,7 @@ export function CounterWorkspace({
       syncError: "",
       voucherId: null,
       previousBalance: tillMode === "return" ? null : customerPreviousBalance,
+      deliveryPerson: String(deliveryName || "").trim(),
       payload: {
         ...draft,
         clientRequestId,
@@ -1171,6 +1221,7 @@ export function CounterWorkspace({
     };
     await putOfflineBill(bill);
     await refreshOfflineBills();
+    if (String(deliveryName || "").trim()) setDeliveryNames(rememberDeliveryName(companyId, deliveryName));
     rememberLastBill({
       voucherId: null,
       offlineId: bill.id,
@@ -1310,6 +1361,31 @@ export function CounterWorkspace({
         return;
       }
     }
+    if (editingBill) {
+      if (isReturn) {
+        setError("Switch back to Sale to save the bill edit.");
+        return;
+      }
+      if (!online) {
+        setError("Editing a bill needs the network.");
+        return;
+      }
+      if (needsSupervisor) {
+        try {
+          const approved = await approveWithSupervisor({
+            action: "void",
+            voucherId: editingBill.id,
+            reason: `Edited bill ${editingBill.reference}`,
+            title: "Supervisor PIN to edit",
+            note: `Edit ${editingBill.reference} (${money(editingBill.total)}): the original bill is voided and the corrected one posted. A supervisor must enter the PIN.`,
+          });
+          if (!approved) return;
+        } catch (err) {
+          setError(err?.message || "The supervisor PIN was not accepted.");
+          return;
+        }
+      }
+    }
     // Returns refund in one mode; a split choice left over from a sale falls back to cash.
     const payMode = useCredit || (isReturn && moneyMode === "split") ? "cash" : moneyMode;
     const moneyParts = useCredit
@@ -1334,9 +1410,11 @@ export function CounterWorkspace({
         narration: [
           isReturn ? `Counter return · ${tillLabel}` : `Counter sale · ${tillLabel}`,
           cashierName ? `Cashier ${cashierName}` : "",
+          String(deliveryName || "").trim() ? `Delivery ${String(deliveryName).trim()}` : "",
           useCredit ? "Khata" : payLabel,
           selectedParty?.name ? selectedParty.name : "",
           String(paymentRef || "").trim() ? `Ref ${String(paymentRef).trim()}` : "",
+          editingBill ? `Edit of ${editingBill.reference}` : "",
         ].filter(Boolean).join(" · "),
         itemLines: chargeLines,
         intra,
@@ -1358,6 +1436,18 @@ export function CounterWorkspace({
         const total = voucherTotals(draft.lines).debit;
         const customer = receiptCustomer();
         const printBill = buildTillBill({ draft, moneyParts, payMode, voucherId, total, isReturn, customer, previousBalance: customerPreviousBalance });
+        // Edit: the corrected bill is posted first, then the original is voided, so a failure
+        // never leaves the customer with no bill.
+        let editNote = "";
+        if (editingBill) {
+          try {
+            await cancelVoucher(token, editingBill.id, `Edited · replaced by ${printBill.offlineRef}`);
+            editNote = ` ${editingBill.reference} was voided and replaced by ${printBill.offlineRef}.`;
+          } catch (err) {
+            editNote = ` The original ${editingBill.reference} could not be voided (${err?.message || "error"}). Void it from Today so the customer is not charged twice.`;
+          }
+        }
+        if (String(deliveryName || "").trim()) setDeliveryNames(rememberDeliveryName(companyId, deliveryName));
         rememberLastBill({
           voucherId,
           total,
@@ -1373,15 +1463,15 @@ export function CounterWorkspace({
           customerPhone: customer.phone,
         });
         clearBill();
-        setPrintNotice("Bill posted. Use Print receipt below for the thermal slip.");
-        window.setTimeout(() => setPrintNotice(""), 20000);
+        setPrintNotice(`Bill posted.${editNote} Use Print receipt below for the thermal slip.`);
+        window.setTimeout(() => setPrintNotice(""), editNote ? 45000 : 20000);
         try {
           await onPosted?.(voucherId);
         } catch {
           /* Post already succeeded — refresh can retry from Day Book. */
         }
       } catch (err) {
-        if (isLikelyNetworkError(err) && !useCredit && !isReturn && payMode !== "split") {
+        if (isLikelyNetworkError(err) && !useCredit && !isReturn && payMode !== "split" && !editingBill) {
           setOnline(false);
           await queueOfflineSale({ draft, moneyParts, clientRequestId });
           return;
@@ -1549,6 +1639,73 @@ export function CounterWorkspace({
     })());
   };
 
+  // Khata sales can be corrected: the bill goes back on the till, and Charge posts the corrected
+  // bill and voids the original. Not for bills a payment is already linked to.
+  const isKhataBill = bill => bill?.voucherType === "sales"
+    && Boolean(bill.partyId)
+    && /(?:^|·)\s*Khata\s*(?:·|$)/i.test(String(bill.narration || ""));
+  const paymentLinkedTo = bill => (vouchers || []).some(voucher => voucher.status === "posted"
+    && (voucher.settlements || []).some(link => link.invoiceVoucherId === bill.id));
+  const startEdit = bill => {
+    if (!isKhataBill(bill)) return;
+    if (lines.length || editingBill) {
+      setPanel("bill");
+      setError("Charge, hold or clear the current bill before editing another.");
+      return;
+    }
+    if (paymentLinkedTo(bill)) {
+      setError(`A payment is already linked to ${bill.reference || bill.voucherNumber || "this bill"}. Edit it from Accounts or void the payment first.`);
+      return;
+    }
+    const rows = (voucherItemLines || [])
+      .filter(line => line.voucherId === bill.id)
+      .sort((a, b) => Number(a.lineNo || 0) - Number(b.lineNo || 0));
+    if (!rows.length) {
+      setError("This bill has no item lines to edit.");
+      return;
+    }
+    setLines(rows.map(row => {
+      const item = (workingItems || []).find(entry => entry.id === row.itemId) || null;
+      const unit = row.unit || item?.unit || "Nos";
+      return {
+        ...emptyItemLine(),
+        itemId: row.itemId || "",
+        itemName: row.itemName || item?.name || "Item",
+        itemSku: row.itemSku || item?.sku || "",
+        itemType: row.itemType || item?.itemType || "product",
+        unit,
+        sellUnit: unit,
+        packContainsQty: item?.packContainsQty ?? null,
+        packContainsUnit: item?.packContainsUnit || "",
+        quantity: String(Number(row.quantity || 0)),
+        rate: String(Number(row.rate || 0)),
+        discount: Number(row.discountAmount || 0) > 0 ? String(Number(row.discountAmount)) : "",
+        gstRate: String(Number(row.gstRate || 0)),
+        hsnSac: row.hsnSac || item?.hsnSac || "",
+        rateTouched: true,
+        _stock: Number(stockByItem[row.itemId] ?? 0) + Number(row.quantity || 0),
+        _rateSource: "bill",
+        _batchNo: item?.batchNo || "",
+        _expiryDate: item?.expiryDate || "",
+      };
+    }));
+    setTillMode("sale");
+    setPartyId(bill.partyId);
+    setSettlement("credit");
+    setMoneyMode("cash");
+    setBillDiscount("");
+    setRoundOff(false);
+    setDeliveryName((String(bill.narration || "").match(/(?:^|·)\s*Delivery\s+([^·]+)/i)?.[1] || "").trim());
+    setEditingBill({
+      id: bill.id,
+      reference: bill.reference || bill.voucherNumber || "bill",
+      total: billTotal(bill),
+      date: bill.date,
+    });
+    setError("");
+    setPanel("bill");
+  };
+
   const saveClose = async () => {
     if (!canManage || !companyId) return;
     if (!String(countedCash).trim()) {
@@ -1640,9 +1797,23 @@ export function CounterWorkspace({
                 onChange={event => {
                   const value = event.target.value;
                   setCashierName(value);
-                  if (companyId) saveCounterSession(companyId, { cashierName: value });
+                  if (companyId) saveCounterSession(companyId, { cashierName: value }, userId);
                 }}
+                onBlur={event => { if (companyId) saveCounterCashierName(token, companyId, event.target.value); }}
               />
+            </label>
+            <label className="counter-session-chip">
+              <span className="small">Delivery</span>
+              <input
+                value={deliveryName}
+                placeholder="Optional"
+                list="counter-delivery-names"
+                aria-label="Delivery person for this bill"
+                onChange={event => setDeliveryName(event.target.value)}
+              />
+              <datalist id="counter-delivery-names">
+                {deliveryNames.map(name => <option key={name} value={name} />)}
+              </datalist>
             </label>
           </div>
         </div>
@@ -2106,7 +2277,7 @@ export function CounterWorkspace({
             <div>
               <h2 className="acc-subsection-title">Today · {tillLabel}</h2>
               <p className="small">
-                Reprint a receipt{canManage ? " or void a mistake" : needsSupervisor ? " or void a mistake with the supervisor PIN" : ""}. Day totals stay on Day report.
+                Reprint a receipt, edit a khata bill{canManage ? " or void a mistake" : needsSupervisor ? " or void a mistake (supervisor PIN)" : ""}. Day totals stay on Day report.
               </p>
             </div>
             <button type="button" className="btn" onClick={() => setPanel("bill")}>Back to till</button>
@@ -2141,6 +2312,17 @@ export function CounterWorkspace({
                           title="Share this bill on WhatsApp"
                         >
                           WhatsApp
+                        </button>
+                      ) : null}
+                      {canWrite && isKhataBill(bill) ? (
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={busy || Boolean(editingBill)}
+                          onClick={() => startEdit(bill)}
+                          title={paymentLinkedTo(bill) ? "A payment is linked to this bill" : "Edit this khata bill"}
+                        >
+                          Edit
                         </button>
                       ) : null}
                       {canManage || needsSupervisor ? (
@@ -2367,8 +2549,13 @@ export function CounterWorkspace({
         <section className="counter-cart card counter-panel">
           <div className="counter-panel-head">
             <h2 className="counter-panel-title"><ShoppingCart size={18} aria-hidden="true" /> Bill{lines.length ? ` · ${lines.length}` : ""}</h2>
-            <button type="button" className="btn" disabled={!lines.length || busy} onClick={clearBill}>Clear</button>
+            <button type="button" className="btn" disabled={!lines.length || busy} onClick={clearBill}>{editingBill ? "Cancel edit" : "Clear"}</button>
           </div>
+          {editingBill ? (
+            <p className="counter-edit-banner small" role="status">
+              Editing khata bill <strong>{editingBill.reference}</strong> ({money(editingBill.total)}). Saving posts the corrected bill and voids the original.
+            </p>
+          ) : null}
           {!lines.length ? (
             <div className="counter-empty-stage is-compact">
               <p className="counter-empty-title">Bill is empty</p>
@@ -2773,7 +2960,7 @@ export function CounterWorkspace({
             >
               {busy
                 ? (online ? "Posting…" : "Saving offline…")
-                : `${tillMode === "return" ? "Refund" : settlement === "credit" ? "Post khata" : online ? "Charge" : "Charge offline"} ${money(chargeTotal)}`}
+                : `${editingBill ? "Save edit" : tillMode === "return" ? "Refund" : settlement === "credit" ? "Post khata" : online ? "Charge" : "Charge offline"} ${money(chargeTotal)}`}
             </button>
           </div>
           {chargeBlockReason ? <p className="small counter-charge-reason" role="status">{chargeBlockReason}</p> : null}
@@ -2810,7 +2997,7 @@ export function CounterWorkspace({
             }
             onClick={charge}
           >
-            {busy ? "…" : tillMode === "return" ? "Refund" : settlement === "credit" ? "Khata" : "Charge"}
+            {busy ? "…" : editingBill ? "Save edit" : tillMode === "return" ? "Refund" : settlement === "credit" ? "Khata" : "Charge"}
           </button>
         </div>
       ) : null}

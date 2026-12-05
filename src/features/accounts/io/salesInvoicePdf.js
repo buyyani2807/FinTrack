@@ -86,6 +86,7 @@ export function salesInvoicePdfModel(invoice) {
       ? [
         ["Date", dateValue],
         invoice.cashier ? ["Cashier", invoice.cashier] : null,
+        invoice.deliveryPerson ? ["Delivery By", invoice.deliveryPerson] : null,
         ["Bill No.", invoice.invoiceNumber],
       ].filter(Boolean)
       : [
@@ -205,11 +206,13 @@ function retailBillModel(invoice, { dateValue, hasGst, qtyTotal, taxSheet = null
         [invoice.numberLabel ? `${String(invoice.numberLabel).replace(/\.$/, "")}.` : "Invoice No.", invoice.invoiceNumber],
         ["Invoice Date", dateValue],
         invoice.dueDate ? ["Due Date", formatReceiptDate(invoice.dueDate)] : null,
+        invoice.deliveryPerson ? ["Delivery By", invoice.deliveryPerson] : null,
       ].filter(Boolean)
       : [
         ["Bill No.", invoice.invoiceNumber],
         ["Bill Date", dateValue],
         invoice.cashier ? ["Cashier", invoice.cashier] : null,
+        invoice.deliveryPerson ? ["Delivery By", invoice.deliveryPerson] : null,
       ].filter(Boolean),
     customerName: invoice.customerName || "Cash customer",
     customerPhone: String(invoice.customerPhone || "").trim(),
@@ -419,6 +422,7 @@ export function salesInvoiceWhatsAppText(invoice) {
     companyAddress: invoice.companyAddress || "",
     tillLabel: invoice.tillLabel || "",
     cashierName: invoice.cashier || "",
+    deliveryName: invoice.deliveryPerson || "",
     billNo: invoice.invoiceNumber || "",
     title: isPos ? "" : invoice.title || "SALES INVOICE",
     billNoLabel: isPos ? "Bill No." : "Invoice No.",

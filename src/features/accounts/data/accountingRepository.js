@@ -1803,3 +1803,28 @@ export const listCounterDayCloses = (token, { companyId = null, from = null, to 
     input_from: from,
     input_to: to,
   }, token)).catch(err => { throw dayCloseMigrationError(err); });
+
+// Counter cashier name on the signed-in user's account (Auth user metadata), so it follows the
+// login to another device. Keyed per company; best-effort — the device copy is the main one.
+const cashierMetaKey = companyId => `counter_cashier_${String(companyId || "").replace(/-/g, "")}`;
+
+export async function loadCounterCashierName(token, companyId) {
+  if (!token || !companyId) return null;
+  try {
+    const user = await supabase.query("/auth/v1/user", token);
+    const value = user?.user_metadata?.[cashierMetaKey(companyId)];
+    return typeof value === "string" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveCounterCashierName(token, companyId, name) {
+  if (!token || !companyId) return;
+  try {
+    await supabase.query("/auth/v1/user", token, {
+      method: "PUT",
+      body: JSON.stringify({ data: { [cashierMetaKey(companyId)]: String(name || "").trim() } }),
+    });
+  } catch { /* offline or blocked — the device copy still has it */ }
+}

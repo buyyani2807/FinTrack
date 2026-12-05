@@ -177,6 +177,7 @@ export function buildSalesInvoice({
   const dueDate = voucher.dueDate || "";
   const cashierMatch = String(voucher.narration || "").match(/Cashier\s+([^·]+)/i);
   const tillMatch = String(voucher.narration || "").match(/Counter (?:sale|return)\s*·\s*([^·]+)/i);
+  const deliveryMatch = String(voucher.narration || "").match(/(?:^|·)\s*Delivery\s+([^·]+)/i);
 
   return {
     kind: "sales_invoice",
@@ -193,6 +194,7 @@ export function buildSalesInvoice({
     dueDate,
     narration: voucher.narration || "",
     cashier: cashierMatch ? cashierMatch[1].trim() : "",
+    deliveryPerson: deliveryMatch ? deliveryMatch[1].trim() : "",
     tillLabel: tillMatch ? tillMatch[1].trim() : "",
     settlement,
     payableAmount: pay ? payable : 0,
