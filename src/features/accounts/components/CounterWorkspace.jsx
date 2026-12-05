@@ -581,6 +581,14 @@ export function CounterWorkspace({
     });
   }, [settlement, selectedParty, workingAccounts, vouchers, parties, totals.total, today, documentSettings]);
   const creditAdvice = khataRisk?.advice || null;
+  // The customer's khata balance before this bill, printed as "Previous Balance" on the bill.
+  // Taken at charge time and stored on the bill so reprints show the same figures.
+  const customerPreviousBalance = useMemo(() => {
+    if (!selectedParty || tillMode === "return") return null;
+    if (khataRisk) return Number(khataRisk.outstanding || 0);
+    const risk = counterKhataRisk({ accounts: workingAccounts, vouchers, parties, party: selectedParty, invoiceTotal: 0, today, settings: {} });
+    return risk ? Number(risk.outstanding || 0) : null;
+  }, [selectedParty, tillMode, khataRisk, workingAccounts, vouchers, parties, today]);
   const changeDue = useMemo(() => {
     if (tillMode === "return" || settlement !== "paid" || moneyMode !== "cash") return null;
     return cashChangeDue(tenderedCash, chargeTotal);
@@ -995,7 +1003,7 @@ export function CounterWorkspace({
     return bills;
   };
 
-  const buildTillBill = ({ draft, moneyParts, payMode, voucherId, total, isReturn, offlineRef, customer }) => ({
+  const buildTillBill = ({ draft, moneyParts, payMode, voucherId, total, isReturn, offlineRef, customer, previousBalance = null }) => ({
     id: voucherId || newClientRequestId(),
     // Short bill ref from the voucher id — not the till register id (that is tillLabel / activeTillId).
     offlineRef: offlineRef || (voucherId
@@ -1007,6 +1015,7 @@ export function CounterWorkspace({
     moneyParts,
     amount: total,
     syncStatus: voucherId ? "posted" : "pending",
+    previousBalance: isReturn ? null : previousBalance,
     tillLabel,
     cashierName: cashierName || "",
     customerName: customer?.name || "",
@@ -1150,6 +1159,7 @@ export function CounterWorkspace({
       syncStatus: "pending",
       syncError: "",
       voucherId: null,
+      previousBalance: tillMode === "return" ? null : customerPreviousBalance,
       payload: {
         ...draft,
         clientRequestId,
@@ -1347,7 +1357,7 @@ export function CounterWorkspace({
         });
         const total = voucherTotals(draft.lines).debit;
         const customer = receiptCustomer();
-        const printBill = buildTillBill({ draft, moneyParts, payMode, voucherId, total, isReturn, customer });
+        const printBill = buildTillBill({ draft, moneyParts, payMode, voucherId, total, isReturn, customer, previousBalance: customerPreviousBalance });
         rememberLastBill({
           voucherId,
           total,

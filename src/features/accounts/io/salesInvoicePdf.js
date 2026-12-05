@@ -46,6 +46,11 @@ export function salesInvoicePdfModel(invoice) {
       totals.push({ label: "Sub Total", value: m(invoice.taxable) });
     }
     totals.push({ label: "Grand Total", value: m(invoice.amount), bold: true });
+    const khata = khataBalances(invoice);
+    if (khata) {
+      totals.push({ label: "Previous Balance", value: m(khata.previous) });
+      totals.push({ label: "Total Balance", value: m(khata.total), bold: true });
+    }
   } else {
     if (hasGst) {
       totals.push({ label: "Taxable value", value: m(invoice.taxable) });
@@ -167,6 +172,16 @@ const customTerms = terms => {
   return text && !text.startsWith("Issued by ") ? text : "";
 };
 
+/** Previous khata balance and the customer's balance after this bill, or null. */
+export function khataBalances(invoice) {
+  if (invoice?.previousBalance == null || !Number.isFinite(Number(invoice.previousBalance))) return null;
+  const amount = Number(invoice.amount || 0);
+  const onCredit = /credit|khata/i.test(String(invoice.settlement || ""));
+  const thisBill = onCredit ? amount : Math.max(0, Number(invoice.outstanding || 0));
+  const previous = Math.round(Number(invoice.previousBalance) * 100) / 100;
+  return { previous, thisBill, total: Math.round((previous + thisBill) * 100) / 100 };
+}
+
 function retailBillModel(invoice, { dateValue, hasGst, qtyTotal, taxSheet = null }) {
   const m = invoice.money;
   const isInvoice = Boolean(taxSheet);
@@ -229,6 +244,15 @@ function retailBillModel(invoice, { dateValue, hasGst, qtyTotal, taxSheet = null
     total: m(amount),
     received: m(amount - balance),
     balance: m(balance),
+    ...(!isInvoice && khataBalances(invoice) ? {
+      summary: [
+        { label: "Total Amount", value: m(amount), bold: true, big: true, rule: true },
+        { label: "Received Amount", value: m(amount - balance) },
+        { label: "This Bill Balance", value: m(balance), rule: true },
+        { label: "Previous Balance", value: m(khataBalances(invoice).previous) },
+        { label: "Total Balance", value: m(khataBalances(invoice).total), bold: true, rule: true },
+      ],
+    } : {}),
     settlement: invoice.settlement || "",
     words: rupeesInWords(amount),
     bankLines: (invoice.bankLines || []).filter(Boolean),
@@ -421,7 +445,11 @@ export function salesInvoiceWhatsAppText(invoice) {
   const upi = invoice?.upiId && Number(invoice.payableAmount || 0) > 0
     ? `\n\n${upiCaption(invoice, invoice.payableAmount, invoice.money).join("\n")}`
     : "";
-  return `${text}${upi}`;
+  const khata = khataBalances(invoice);
+  const balances = khata
+    ? `\n\nPrevious balance: ${invoice.money(khata.previous)}\n*Total balance: ${invoice.money(khata.total)}*`
+    : "";
+  return `${text}${balances}${upi}`;
 }
 
 /**

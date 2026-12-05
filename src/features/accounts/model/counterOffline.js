@@ -133,6 +133,11 @@ export function buildOfflineReceiptInvoice({
     igst,
     tax,
     outstanding: onCredit ? amount : 0,
+    // Khata customer's balance before this bill (stored on the bill when it was charged).
+    previousBalance: !isReturn && bill.previousBalance != null && Number.isFinite(Number(bill.previousBalance))
+      && (Number(bill.previousBalance) !== 0 || onCredit)
+      ? roundMoney(Number(bill.previousBalance))
+      : null,
     payableAmount: upiLink ? amount : 0,
     upiLink,
     upiId: upiLink || shopUpiLink ? upiId : "",

@@ -104,3 +104,28 @@ test("paid bills print the shop's UPI QR with no amount", async () => {
   assert.match(cashSale.shopUpiLink, /pa=gutta.ruchi%40ibl/);
   assert.ok(renderSalesInvoicePdf({ ...cashSale, posSlip: true }, { template: "a4" }).length > 0);
 });
+
+test("khata bill prints the previous balance and the customer's total balance", async () => {
+  const { salesInvoicePdfModel, salesInvoiceWhatsAppText } = await import("../src/features/accounts/io/salesInvoicePdf.js");
+  const money = v => `Rs.${v}`;
+  const credit = buildOfflineReceiptInvoice({ bill: { ...counterBill("credit"), previousBalance: 45548.5 }, companyName: "S", printFormat: "a4" });
+  assert.equal(credit.previousBalance, 45548.5);
+  const model = salesInvoicePdfModel({ ...credit, money, posSlip: true });
+  assert.deepEqual(model.retail.summary.map(row => [row.label, row.value]), [
+    ["Total Amount", "Rs.1575"],
+    ["Received Amount", "Rs.0"],
+    ["This Bill Balance", "Rs.1575"],
+    ["Previous Balance", "Rs.45548.5"],
+    ["Total Balance", "Rs.47123.5"],
+  ]);
+  assert.ok(model.totals.some(row => row.label === "Total Balance" && row.value === "Rs.47123.5"));
+  assert.match(salesInvoiceWhatsAppText({ ...credit, money, posSlip: true }), /Previous balance: Rs\.45548\.5[\s\S]*Total balance: Rs\.47123\.5/);
+  // Paid bill for a customer who owes from before: previous balance carries to the total.
+  const paid = buildOfflineReceiptInvoice({ bill: { ...counterBill("paid"), previousBalance: 500 }, companyName: "S" });
+  const paidModel = salesInvoicePdfModel({ ...paid, money, posSlip: true });
+  assert.equal(paidModel.retail.summary.at(-1).value, "Rs.500");
+  // Walk-in cash customer / zero previous balance on a paid bill / returns: nothing extra.
+  assert.equal(buildOfflineReceiptInvoice({ bill: counterBill("paid"), companyName: "S" }).previousBalance, null);
+  assert.equal(buildOfflineReceiptInvoice({ bill: { ...counterBill("paid"), previousBalance: 0 }, companyName: "S" }).previousBalance, null);
+  assert.equal(salesInvoicePdfModel({ ...buildOfflineReceiptInvoice({ bill: counterBill("credit"), companyName: "S" }), money, posSlip: true }).retail.summary, undefined);
+});
