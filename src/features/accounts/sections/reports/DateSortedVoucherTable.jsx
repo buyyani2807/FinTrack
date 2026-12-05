@@ -6,7 +6,7 @@ import { formatIstTime } from "../../../../lib/dates.js";
 import { rowInstant } from "../../model/dateSort.js";
 
 /** Sales / Purchases report table with clickable date sort (latest first by default). */
-export function DateSortedVoucherTable({ rows, voucherType, empty, onViewDocument }) {
+export function DateSortedVoucherTable({ rows, voucherType, empty, onViewDocument, canEditBill = null, onEditBill = null }) {
   const { sorted, direction, toggle } = useDateSort(rows, "date");
   return (
     <AccTable
@@ -15,7 +15,7 @@ export function DateSortedVoucherTable({ rows, voucherType, empty, onViewDocumen
         "Number",
         "Narration",
         { label: "Amount", num: true },
-        "View",
+        onEditBill ? "Actions" : "View",
       ]}
       empty={!rows.length && empty}
     >
@@ -33,7 +33,14 @@ export function DateSortedVoucherTable({ rows, voucherType, empty, onViewDocumen
             </td>
             <td>{row.narration}</td>
             <td className="acc-num">{money(row.debit)}</td>
-            <td>{onViewDocument ? <button type="button" className="btn" onClick={() => onViewDocument(row)}>View</button> : null}</td>
+            <td>
+              <div className="accounts-action-row">
+                {onViewDocument ? <button type="button" className="btn" onClick={() => onViewDocument(row)}>View</button> : null}
+                {onEditBill && canEditBill?.(row) ? (
+                  <button type="button" className="btn" onClick={() => onEditBill(row)} title="Open this bill on the Counter to add or change items (same bill number)">Edit</button>
+                ) : null}
+              </div>
+            </td>
           </tr>
         );
       })}

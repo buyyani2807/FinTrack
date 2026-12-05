@@ -45,6 +45,8 @@ export function VouchersSection({
   listPage,
   setListPage,
   vouchers = [],
+  canEditBill = null,
+  onEditBill = null,
 }) {
   const { sorted, direction, toggle } = useDateSort(shownVouchers, "date");
   const paged = pageSlice(sorted, listPage);
@@ -61,6 +63,8 @@ export function VouchersSection({
     if (next) setExpandedVoucherId(next.id);
   };
   const actionProps = {
+    canEditBill,
+    onEditBill,
     openSalesInvoice,
     canWrite,
     duplicateVoucher,

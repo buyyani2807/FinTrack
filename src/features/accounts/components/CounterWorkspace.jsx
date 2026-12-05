@@ -179,6 +179,8 @@ export function CounterWorkspace({
   askReason = null,
   documentSettings = null,
   voucherItemLines = [],
+  editBillId = null,
+  onEditBillHandled = null,
   workspace = null,
 }) {
   const searchRef = useRef(null);
@@ -1698,6 +1700,27 @@ export function CounterWorkspace({
     setError("");
     setPanel("bill");
   };
+
+  // Opened from Reports / Transactions → Edit: load that bill once the books have it.
+  // A one-off hand-over from another screen, so setting till state here is intended.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    if (!editBillId) return;
+    const bill = (vouchers || []).find(voucher => voucher.id === editBillId);
+    if (!bill) return;
+    onEditBillHandled?.();
+    // An unfinished bill on this till (on screen or saved) is never replaced silently.
+    const saved = companyId ? readCounterDraft(companyId, activeTillId) : null;
+    if (lines.length || saved?.lines?.length) {
+      setPanel("bill");
+      setError(`Charge, hold or clear the bill on the till first, then press Edit on ${bill.voucherNumber || "the bill"} again.`);
+      return;
+    }
+    startEdit(bill);
+    // startEdit reads the current till state; run only when a new bill is asked for.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editBillId, vouchers]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const saveClose = async () => {
     if (!canManage || !companyId) return;

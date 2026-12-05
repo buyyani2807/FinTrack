@@ -52,6 +52,8 @@ export function ReportsSection({
   salesRows,
   purchaseRows,
   onViewDocument,
+  canEditBill = null,
+  onEditBill = null,
   vouchers,
   parties,
   range,
@@ -175,6 +177,8 @@ export function ReportsSection({
             voucherType="sales"
             empty="No sales vouchers in this period."
             onViewDocument={onViewDocument}
+            canEditBill={canEditBill}
+            onEditBill={onEditBill}
           />
         </>
       )}

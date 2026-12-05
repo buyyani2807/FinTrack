@@ -14,6 +14,8 @@ export const voucherAmount = voucher => voucherTotals(voucher.lines).debit;
 
 export function voucherMoreItems({
   voucher,
+  canEditBill = null,
+  onEditBill = null,
   openSalesInvoice,
   canWrite,
   duplicateVoucher,
@@ -25,6 +27,9 @@ export function voucherMoreItems({
   return [
     voucher.voucherType === "sales" && voucher.status === "posted"
       ? { id: "invoice", label: "Invoice", onClick: () => openSalesInvoice(voucher) }
+      : null,
+    onEditBill && canEditBill?.(voucher)
+      ? { id: "edit", label: "Edit bill", disabled: saving, onClick: () => onEditBill(voucher) }
       : null,
     canWrite
       ? { id: "duplicate", label: "Duplicate", onClick: () => duplicateVoucher(voucher) }

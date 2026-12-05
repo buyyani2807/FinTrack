@@ -226,6 +226,8 @@ export function AccountsModule({ token, close, onOpenCashbook, logout, workspace
   const section = view.section || "overview";
   const reportTab = view.reportTab || "daybook";
   const go = next => onNavigate?.({ section: "overview", reportTab: "daybook", sub: null, ...next });
+  // A Counter bill opened for editing from Reports or Transactions (loaded on the till).
+  const [counterEditId, setCounterEditId] = useState(null);
   const [settings, setSettings] = useState(cached?.settings ?? null);
   const [orgSettings, setOrgSettings] = useState(orgSettingsProp || {});
   const [pendingSalesInvoiceId, setPendingSalesInvoiceId] = useState(null);
@@ -511,6 +513,18 @@ export function AccountsModule({ token, close, onOpenCashbook, logout, workspace
   // when the workspace's plan includes it; an Accounts-only workspace never sees the till.
   const counterInPlan = counterIncludedInPlan(orgSettings);
   const counterOn = counterInPlan && counterEnabled;
+  const canEditCounterBill = row => {
+    if (!counterOn || !canWrite || !row) return false;
+    const voucher = vouchers.find(item => item.id === (row.voucherId || row.id)) || row;
+    return voucher.voucherType === "sales" && voucher.status === "posted" && voucher.sourceType === "pos_counter";
+  };
+  const editCounterBill = row => {
+    const id = row?.voucherId || row?.id;
+    if (!id) return;
+    setCounterEditId(id);
+    go({ section: "counter" });
+    window.scrollTo(0, 0);
+  };
   const [counterSettings, setCounterSettings] = useState(() => readCounterSettings(activeCompanyId));
   useEffect(() => {
     if (!activeCompanyId) {
@@ -2828,6 +2842,8 @@ const openVoucher = () => {
           askReason={askReason}
           onRefresh={() => refresh()}
           onPosted={async () => { await refresh(); }}
+          editBillId={counterEditId}
+          onEditBillHandled={() => setCounterEditId(null)}
         /> : <Spinner label="Opening Counter" />
       ) : <>
         {section === "overview" && <OverviewSection
@@ -2906,6 +2922,8 @@ const openVoucher = () => {
 
         {section === "vouchers" && <VouchersSection
           vouchers={vouchers}
+          canEditBill={canEditCounterBill}
+          onEditBill={editCounterBill}
           canWrite={canWrite}
           openSimple={openSimple}
           search={search}
@@ -3041,6 +3059,8 @@ const openVoucher = () => {
           askReason={askReason}
           onRefresh={() => refresh()}
           onPosted={async () => { await refresh(); }}
+          editBillId={counterEditId}
+          onEditBillHandled={() => setCounterEditId(null)}
         />}
         {section === "documents" && <div className="acc-panel">
           <AccDocumentsWorkspace
@@ -3221,6 +3241,8 @@ const openVoucher = () => {
           workspace={workspace}
           apInvoices={apInvoices}
           salesRows={salesRows}
+          canEditBill={canEditCounterBill}
+          onEditBill={editCounterBill}
           purchaseRows={purchaseRows}
           onViewDocument={openVoucherDocument}
           vouchers={vouchers}
