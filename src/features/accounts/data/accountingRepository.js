@@ -607,6 +607,40 @@ export const postVoucher = async (token, payload) => {
   return id;
 };
 
+/**
+ * Edit a posted sale in place (migration 158): same voucher, same bill number. Replaces its
+ * ledger, GST and item lines and re-does its stock, in one transaction on the server.
+ */
+export const amendVoucher = async (token, voucherId, payload, reason = "") => {
+  const itemLines = mapVoucherItemLinesForRpc(payload.itemLines);
+  const args = {
+    input_voucher_id: voucherId,
+    input_narration: payload.narration || "",
+    input_lines: payload.lines.map(line => ({
+      coa_id: line.coaId,
+      party_id: line.partyId || null,
+      debit: Number(line.debit || 0),
+      credit: Number(line.credit || 0),
+      description: line.description || payload.narration || "",
+    })),
+    input_party_id: payload.partyId || null,
+    input_gst_lines: payload.gstLines?.length ? payload.gstLines : null,
+    input_item_lines: itemLines.length ? itemLines : null,
+    input_reason: reason || null,
+  };
+  try {
+    return await accRpc("acc_amend_voucher", rpcArgs(args), token);
+  } catch (err) {
+    if (isMissing(err) || /could not find the function public\.acc_amend_voucher/i.test(String(err?.message || ""))) {
+      const error = new Error("Editing a bill needs database migration 158_counter_edit_bill.sql. Apply it in the Supabase SQL editor, then try again.");
+      error.code = "MIGRATION_REQUIRED";
+      error.cause = err;
+      throw error;
+    }
+    throw err;
+  }
+};
+
 export const queueEinvoicePayload = (token, voucherId, payload) =>
   wrap(accRpc("acc_queue_einvoice_payload", {
     input_voucher_id: voucherId,

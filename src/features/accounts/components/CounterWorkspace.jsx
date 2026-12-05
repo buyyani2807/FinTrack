@@ -24,7 +24,7 @@ import {
   sellUnitChoices,
 } from "../model/inventoryModel.js";
 import { resolveItemRate } from "../model/priceLists.js";
-import { cancelVoucher, listCounterCashMovements, loadCounterCashierName, postVoucher, requestCounterOverride, saveCounterCashierName, upsertCounterDayClose } from "../data/accountingRepository.js";
+import { amendVoucher, cancelVoucher, listCounterCashMovements, loadCounterCashierName, postVoucher, requestCounterOverride, saveCounterCashierName, upsertCounterDayClose } from "../data/accountingRepository.js";
 import { SupervisorPinDialog } from "./SupervisorPinDialog.jsx";
 import { CounterCameraScanner } from "./CounterCameraScanner.jsx";
 import { CounterCashDialog } from "./CounterCashDialog.jsx";
@@ -627,6 +627,7 @@ export function CounterWorkspace({
   }, [tillMode, settlement, moneyMode, tenderedCash, chargeTotal]);
   // Paid cash sales need tendered ≥ total before Charge (returns / khata / UPI-card skip this).
   const cashTenderMissing = tillMode !== "return"
+    && !editingBill
     && settlement === "paid"
     && moneyMode === "cash"
     && (changeDue == null || changeDue < 0);
@@ -1377,7 +1378,7 @@ export function CounterWorkspace({
             voucherId: editingBill.id,
             reason: `Edited bill ${editingBill.reference}`,
             title: "Supervisor PIN to edit",
-            note: `Edit ${editingBill.reference} (${money(editingBill.total)}): the original bill is voided and the corrected one posted. A supervisor must enter the PIN.`,
+            note: `Edit ${editingBill.reference} (${money(editingBill.total)}). A supervisor must enter the PIN to change a posted bill.`,
           });
           if (!approved) return;
         } catch (err) {
@@ -1414,7 +1415,6 @@ export function CounterWorkspace({
           useCredit ? "Khata" : payLabel,
           selectedParty?.name ? selectedParty.name : "",
           String(paymentRef || "").trim() ? `Ref ${String(paymentRef).trim()}` : "",
-          editingBill ? `Edit of ${editingBill.reference}` : "",
         ].filter(Boolean).join(" · "),
         itemLines: chargeLines,
         intra,
@@ -1427,26 +1427,19 @@ export function CounterWorkspace({
         return;
       }
       try {
-        const voucherId = await postVoucher(token, {
-          ...draft,
-          clientRequestId,
-          sourceModule: "accounts",
-          sourceType: "pos_counter",
-        });
+        // Editing: the same bill is updated in place (same number); otherwise a new bill.
+        const voucherId = editingBill
+          ? await amendVoucher(token, editingBill.id, draft, `Bill edited at the Counter${cashierName ? ` by ${cashierName}` : ""}`)
+          : await postVoucher(token, {
+            ...draft,
+            clientRequestId,
+            sourceModule: "accounts",
+            sourceType: "pos_counter",
+          });
         const total = voucherTotals(draft.lines).debit;
         const customer = receiptCustomer();
         const printBill = buildTillBill({ draft, moneyParts, payMode, voucherId, total, isReturn, customer, previousBalance: customerPreviousBalance });
-        // Edit: the corrected bill is posted first, then the original is voided, so a failure
-        // never leaves the customer with no bill.
-        let editNote = "";
-        if (editingBill) {
-          try {
-            await cancelVoucher(token, editingBill.id, `Edited · replaced by ${printBill.offlineRef}`);
-            editNote = ` ${editingBill.reference} was voided and replaced by ${printBill.offlineRef}.`;
-          } catch (err) {
-            editNote = ` The original ${editingBill.reference} could not be voided (${err?.message || "error"}). Void it from Today so the customer is not charged twice.`;
-          }
-        }
+        const editNote = editingBill ? ` ${editingBill.reference} updated.` : "";
         if (String(deliveryName || "").trim()) setDeliveryNames(rememberDeliveryName(companyId, deliveryName));
         rememberLastBill({
           voucherId,
@@ -1639,22 +1632,21 @@ export function CounterWorkspace({
     })());
   };
 
-  // Khata sales can be corrected: the bill goes back on the till, and Charge posts the corrected
-  // bill and voids the original. Not for bills a payment is already linked to.
-  const isKhataBill = bill => bill?.voucherType === "sales"
-    && Boolean(bill.partyId)
-    && /(?:^|·)\s*Khata\s*(?:·|$)/i.test(String(bill.narration || ""));
-  const paymentLinkedTo = bill => (vouchers || []).some(voucher => voucher.status === "posted"
-    && (voucher.settlements || []).some(link => link.invoiceVoucherId === bill.id));
+  // Any Counter sale can be edited: the bill goes back on the till and "Save edit" updates the
+  // same bill (same number) on the server. Returns are not edited here.
+  const isEditableBill = bill => bill?.voucherType === "sales" && bill?.status === "posted";
+  const billSettlementOf = bill => {
+    const parts = String(bill?.narration || "").split("·").map(part => part.trim().toLowerCase());
+    if (parts.includes("khata")) return { settlement: "credit", moneyMode: "cash" };
+    if (parts.includes("upi")) return { settlement: "paid", moneyMode: "upi" };
+    if (parts.includes("card")) return { settlement: "paid", moneyMode: "bank" };
+    return { settlement: "paid", moneyMode: "cash" };
+  };
   const startEdit = bill => {
-    if (!isKhataBill(bill)) return;
+    if (!isEditableBill(bill)) return;
     if (lines.length || editingBill) {
       setPanel("bill");
       setError("Charge, hold or clear the current bill before editing another.");
-      return;
-    }
-    if (paymentLinkedTo(bill)) {
-      setError(`A payment is already linked to ${bill.reference || bill.voucherNumber || "this bill"}. Edit it from Accounts or void the payment first.`);
       return;
     }
     const rows = (voucherItemLines || [])
@@ -1689,10 +1681,11 @@ export function CounterWorkspace({
         _expiryDate: item?.expiryDate || "",
       };
     }));
+    const paid = billSettlementOf(bill);
     setTillMode("sale");
-    setPartyId(bill.partyId);
-    setSettlement("credit");
-    setMoneyMode("cash");
+    setPartyId(bill.partyId || CASH_PARTY_ID);
+    setSettlement(paid.settlement);
+    setMoneyMode(paid.moneyMode);
     setBillDiscount("");
     setRoundOff(false);
     setDeliveryName((String(bill.narration || "").match(/(?:^|·)\s*Delivery\s+([^·]+)/i)?.[1] || "").trim());
@@ -2277,7 +2270,7 @@ export function CounterWorkspace({
             <div>
               <h2 className="acc-subsection-title">Today · {tillLabel}</h2>
               <p className="small">
-                Reprint a receipt, edit a khata bill{canManage ? " or void a mistake" : needsSupervisor ? " or void a mistake (supervisor PIN)" : ""}. Day totals stay on Day report.
+                Reprint, edit a bill{canManage ? " or void a mistake" : needsSupervisor ? " or void a mistake (supervisor PIN)" : ""}. Day totals stay on Day report.
               </p>
             </div>
             <button type="button" className="btn" onClick={() => setPanel("bill")}>Back to till</button>
@@ -2314,13 +2307,13 @@ export function CounterWorkspace({
                           WhatsApp
                         </button>
                       ) : null}
-                      {canWrite && isKhataBill(bill) ? (
+                      {canWrite && isEditableBill(bill) ? (
                         <button
                           type="button"
                           className="btn"
                           disabled={busy || Boolean(editingBill)}
                           onClick={() => startEdit(bill)}
-                          title={paymentLinkedTo(bill) ? "A payment is linked to this bill" : "Edit this khata bill"}
+                          title="Add or change items on this bill (same bill number)"
                         >
                           Edit
                         </button>
@@ -2553,7 +2546,12 @@ export function CounterWorkspace({
           </div>
           {editingBill ? (
             <p className="counter-edit-banner small" role="status">
-              Editing khata bill <strong>{editingBill.reference}</strong> ({money(editingBill.total)}). Saving posts the corrected bill and voids the original.
+              Editing bill <strong>{editingBill.reference}</strong> (was {money(editingBill.total)}). Save edit updates this same bill.
+              {settlement === "paid" && chargeTotal > editingBill.total
+                ? ` Collect ${money(roundMoney(chargeTotal - editingBill.total))} more.`
+                : settlement === "paid" && chargeTotal < editingBill.total
+                  ? ` Refund ${money(roundMoney(editingBill.total - chargeTotal))}.`
+                  : ""}
             </p>
           ) : null}
           {!lines.length ? (
