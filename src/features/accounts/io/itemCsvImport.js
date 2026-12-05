@@ -214,6 +214,7 @@ function toItemRow(raw) {
     batchNo: String(raw.batchNo || "").trim(),
     expiryDate: isoDate(raw.expiryDate),
     unit: unitFor(unitText),
+    unitFromFile: Boolean(unitText),
     categoryName: sameAsName(raw.category),
     sellingPrice: numberIn(raw.sellingPrice) || "0",
     purchasePrice: numberIn(raw.purchasePrice) || "0",
@@ -305,28 +306,47 @@ const nameKey = value => String(value || "").trim().toLowerCase().replace(/\s+/g
 /**
  * Split parsed rows into items to create, items that already exist (same SKU or barcode, or
  * same name — in the books or earlier in the file) and rows that fail the item form's checks.
+ * `unitChanges` lists existing products whose unit in the file differs from the saved one,
+ * so an earlier import that defaulted everything to Nos can be corrected.
  */
 export function planItemImport(rows = [], existingItems = []) {
-  const skus = new Set();
-  const names = new Set();
-  const barcodes = new Set();
+  const bySku = new Map();
+  const byName = new Map();
+  const byBarcode = new Map();
   for (const item of existingItems || []) {
-    if (String(item.sku || "").trim()) skus.add(String(item.sku).trim().toUpperCase());
-    if (nameKey(item.name)) names.add(nameKey(item.name));
-    if (String(item.barcode || "").trim()) barcodes.add(String(item.barcode).trim());
+    if (String(item.sku || "").trim()) bySku.set(String(item.sku).trim().toUpperCase(), item);
+    if (nameKey(item.name)) byName.set(nameKey(item.name), item);
+    if (String(item.barcode || "").trim()) byBarcode.set(String(item.barcode).trim(), item);
   }
+  const skus = new Set(bySku.keys());
+  const names = new Set(byName.keys());
+  const barcodes = new Set(byBarcode.keys());
   const toCreate = [];
   const duplicates = [];
   const invalid = [];
+  const unitChanges = [];
+  const changed = new Set();
   for (const row of rows) {
+    const sku = String(row.sku || "").trim().toUpperCase();
+    const name = nameKey(row.name);
+    const barcode = String(row.barcode || "").trim();
+    const existing = byName.get(name) || bySku.get(sku) || (barcode ? byBarcode.get(barcode) : null);
+    if (existing) {
+      duplicates.push(row);
+      const to = row.unit;
+      if (row.unitFromFile && existing.id && !changed.has(existing.id) && existing.itemType !== "service"
+        && String(existing.unit || "").toLowerCase() !== String(to || "").toLowerCase()
+        && String(existing.packContainsUnit || "").toLowerCase() !== String(to || "").toLowerCase()) {
+        changed.add(existing.id);
+        unitChanges.push({ item: existing, from: existing.unit || "Nos", to });
+      }
+      continue;
+    }
     const message = validateItemForm(row);
     if (message) {
       invalid.push({ ...row, error: message });
       continue;
     }
-    const sku = row.sku.trim().toUpperCase();
-    const name = nameKey(row.name);
-    const barcode = String(row.barcode || "").trim();
     if (skus.has(sku) || (name && names.has(name)) || (barcode && barcodes.has(barcode))) {
       duplicates.push(row);
       continue;
@@ -336,5 +356,5 @@ export function planItemImport(rows = [], existingItems = []) {
     if (barcode) barcodes.add(barcode);
     toCreate.push(row);
   }
-  return { toCreate, duplicates, invalid };
+  return { toCreate, duplicates, invalid, unitChanges };
 }

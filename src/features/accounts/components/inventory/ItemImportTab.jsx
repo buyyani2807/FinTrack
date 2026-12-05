@@ -7,6 +7,11 @@ import { StarterCatalogPicker } from "./StarterCatalogPicker.jsx";
 
 const ACCEPT = ".csv,.tsv,.txt,.xlsx,.xml,text/csv,text/tab-separated-values,text/xml,application/xml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const importLabel = (plan, fixUnits) => {
+  const fixes = fixUnits ? plan.unitChanges?.length || 0 : 0;
+  if (!plan.toCreate.length) return `Fix ${plural(fixes, "unit")}`;
+  return fixes ? `Import ${plan.toCreate.length} · fix ${plural(fixes, "unit")}` : `Import ${plan.toCreate.length}`;
+};
 
 function ColumnMapping({ importSource, remapImport, saving }) {
   const { table, mapping } = importSource;
@@ -44,7 +49,7 @@ function ColumnMapping({ importSource, remapImport, saving }) {
 
 export function ItemImportTab({
   canEdit, saving, readImportFile, importPlan, setImportPlan, runImport, importStatus, items = [], industry = "",
-  importSource = null, remapImport, clearImport, importProgress = null,
+  importSource = null, remapImport, clearImport, importProgress = null, fixUnits = true, setFixUnits,
 }) {
   const [sourceId, setSourceId] = useState("");
   const source = ITEM_IMPORT_SOURCES.find(entry => entry.id === sourceId);
@@ -91,6 +96,14 @@ export function ItemImportTab({
       {importPlan && <div className="card spacer">
         <strong>{plural(importPlan.toCreate.length, "new item")} ready</strong>
         <p className="small">{plural(importPlan.duplicates.length, "item")} already in your list skipped · {plural(importPlan.invalid.length, "row")} with errors</p>
+        {importPlan.unitChanges?.length > 0 && setFixUnits && <label className="small spacer" style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+          <input type="checkbox" checked={fixUnits} disabled={Boolean(importProgress)} onChange={event => setFixUnits(event.target.checked)} />
+          <span>
+            Also fix the unit on {plural(importPlan.unitChanges.length, "item")} already in your list, to match this file
+            {" "}(e.g. {importPlan.unitChanges.slice(0, 3).map(change => `${change.item.name}: ${change.from} → ${change.to}`).join(", ")}).
+            Only the unit changes; prices, stock and bills stay as they are.
+          </span>
+        </label>}
         {importPlan.invalid.length > 0 && <ul className="small">
           {importPlan.invalid.slice(0, 8).map(row => <li key={row.rowNumber}>Row {row.rowNumber}{row.name ? ` (${row.name})` : ""}: {row.error}</li>)}
         </ul>}
@@ -100,7 +113,7 @@ export function ItemImportTab({
         {importPlan.toCreate.length > 20 && <p className="small">Showing the first 20 of {importPlan.toCreate.length}.</p>}
         <div className="tabs spacer">
           <button type="button" className="btn" onClick={cancel} disabled={Boolean(importProgress)}>Cancel</button>
-          <button type="button" className="btn primary" disabled={saving || !importPlan.toCreate.length} onClick={runImport}>{importProgress ? `Importing ${importProgress.done} of ${importProgress.total}…` : saving ? "Importing…" : `Import ${importPlan.toCreate.length}`}</button>
+          <button type="button" className="btn primary" disabled={saving || !(importPlan.toCreate.length || (fixUnits && importPlan.unitChanges?.length))} onClick={runImport}>{importProgress ? `Importing ${importProgress.done} of ${importProgress.total}…` : saving ? "Importing…" : importLabel(importPlan, fixUnits)}</button>
         </div>
         {importProgress && <p className="small" role="status">Keep this tab open until the import finishes.</p>}
       </div>}

@@ -181,3 +181,16 @@ test("stock summary reports: unit inside the quantity is used when there is no U
   const plan = planItemImport(rows, []);
   assert.equal(plan.invalid.length, 0);
 });
+
+test("planItemImport offers unit fixes for existing items when the file has a unit", () => {
+  const rows = parseItemCsv("Name,Stock Quantity\nAAVALU MOTA LOOSE,12 KGS\nATTA PKT,3 PCS\nSALT,7\nNEW ITEM,1.5 KGS\n");
+  const existing = [
+    { id: "a", name: "Aavalu Mota Loose", sku: "AAVALU", unit: "Nos", itemType: "product" },
+    { id: "b", name: "ATTA PKT", sku: "ATTA", unit: "Piece", itemType: "product" },
+    { id: "c", name: "SALT", sku: "SALT", unit: "Kg", itemType: "product" },
+  ];
+  const plan = planItemImport(rows, existing);
+  assert.deepEqual(plan.toCreate.map(row => row.name), ["NEW ITEM"]);
+  assert.equal(plan.duplicates.length, 3);
+  assert.deepEqual(plan.unitChanges.map(change => [change.item.id, change.from, change.to]), [["a", "Nos", "Kg"]]);
+});

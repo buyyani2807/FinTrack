@@ -131,6 +131,7 @@ import { expenseBreakdown, monthlyIncomeExpense } from "./model/accountsCharts.j
 import { isEmployeeParty, partyHasTradeProfile, partyProfile } from "./model/partyProfile.js";
 import {
   expiredStockReport,
+  itemToForm,
   itemPurchasesReport,
   itemSalesReport,
   itemizedEntryDraft,
@@ -1225,14 +1226,15 @@ export function AccountsModule({ token, close, onOpenCashbook, logout, workspace
   // app finish in a minute or two instead of one round trip after another. Categories are
   // created first so parallel rows never race to create the same one.
   const IMPORT_PARALLEL = 6;
-  const importItems = async (rows, onProgress) => {
+  const importItems = async (rows, onProgress, unitChanges = []) => {
     setSaving(true);
     setError("");
     const categoryIds = new Map(itemCategories.map(category => [category.name.trim().toLowerCase(), category.id]));
     let imported = 0;
+    let updated = 0;
     let done = 0;
     const failed = [];
-    const total = rows.length;
+    const total = rows.length + unitChanges.length;
     onProgress?.({ done: 0, total });
     try {
       for (const row of rows) {
@@ -1260,22 +1262,35 @@ export function AccountsModule({ token, close, onOpenCashbook, logout, workspace
           onProgress?.({ done, total });
         }
       };
-      let next = 0;
-      const worker = async () => {
-        while (next < rows.length) {
-          const row = rows[next];
-          next += 1;
-          await saveRow(row);
+      // Existing items: change only the unit; every other field is sent back as saved.
+      const fixUnit = async ({ item, to }) => {
+        try {
+          await upsertItem(token, itemToForm(item, { unit: to }));
+          updated += 1;
+        } catch (err) {
+          failed.push(`${item.sku || item.name}: ${err?.message || "could not update the unit"}`);
+        } finally {
+          done += 1;
+          onProgress?.({ done, total });
         }
       };
-      await Promise.all(Array.from({ length: Math.min(IMPORT_PARALLEL, rows.length) }, worker));
+      const jobs = [...rows.map(row => () => saveRow(row)), ...unitChanges.map(change => () => fixUnit(change))];
+      let next = 0;
+      const worker = async () => {
+        while (next < jobs.length) {
+          const job = jobs[next];
+          next += 1;
+          await job();
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(IMPORT_PARALLEL, jobs.length) }, worker));
       if (failed.length) setError(`Some items were not imported. ${failed.slice(0, 3).join("; ")}${failed.length > 3 ? ` and ${failed.length - 3} more` : ""}`);
-      if (imported) await refresh();
+      if (imported || updated) await refresh();
     } finally {
       setSaving(false);
       onProgress?.(null);
     }
-    return `${imported} item${imported === 1 ? "" : "s"} imported.${failed.length ? ` ${failed.length} failed.` : ""}`;
+    return `${imported} item${imported === 1 ? "" : "s"} imported.${updated ? ` Unit fixed on ${updated} existing item${updated === 1 ? "" : "s"}.` : ""}${failed.length ? ` ${failed.length} failed.` : ""}`;
   };
 
   // Each variance is its own stock RPC; report how far a partial run got.
