@@ -2,6 +2,7 @@ import { formatInr } from "../../../lib/formatMoney.js";
 import { applyTemplate, resolveWhatsAppTemplate } from "../../receipts/model/templateEngine.js";
 import { formatReceiptDate, formatReceiptDateTime } from "../../receipts/model/receiptModel.js";
 import { roundMoney, voucherTotals } from "./accountingModel.js";
+import { partyLedger } from "./accountingReports.js";
 import { rupeesInWords } from "./payroll.js";
 import { browserOrigin, isValidUpiId, payPageUrl, upiPayLink } from "./upiPay.js";
 
@@ -121,6 +122,21 @@ export function canOpenVoucherDocument(voucherType) {
   return DOCUMENT_TYPES.has(voucherType);
 }
 
+const voucherOrderKey = voucher => `${voucher?.date || ""}|${voucher?.postedAt || voucher?.createdAt || ""}|${voucher?.voucherNumber || ""}`;
+
+/**
+ * What the customer owed before this voucher: their receivable ledger from every posted voucher
+ * dated earlier (same day: posted earlier). Negative means they had paid in advance.
+ * Null when there is no customer or no voucher list to work from.
+ */
+export function partyBalanceBefore({ accounts = [], vouchers = null, party = null, voucher = null } = {}) {
+  if (!party?.id || !voucher || !Array.isArray(vouchers)) return null;
+  const key = voucherOrderKey(voucher);
+  const before = vouchers.filter(row => row.id !== voucher.id && voucherOrderKey(row).localeCompare(key) < 0);
+  const book = partyLedger(accounts, before, party, { kind: "receivable" });
+  return roundMoney(Number(book.outstanding || 0) - Number(book.advance || 0));
+}
+
 export function buildSalesInvoice({
   voucher,
   party = null,
@@ -129,6 +145,7 @@ export function buildSalesInvoice({
   workspace = {},
   outstanding = null,
   itemLines = [],
+  vouchers = null,
 }) {
   if (!voucher) return null;
   const totals = voucherTotals(voucher.lines || []);
@@ -179,6 +196,13 @@ export function buildSalesInvoice({
     tillLabel: tillMatch ? tillMatch[1].trim() : "",
     settlement,
     payableAmount: pay ? payable : 0,
+    // Customer's balance before this sale, printed as "Previous Balance" when they owe (or this
+    // sale is on credit). Only when the caller passes the voucher list.
+    previousBalance: (() => {
+      if (voucher.voucherType !== "sales" || voucher.status === "cancelled") return null;
+      const before = partyBalanceBefore({ accounts, vouchers, party, voucher });
+      return before != null && (before !== 0 || settlement === "Credit") ? before : null;
+    })(),
     // Paid bills get the shop's UPI QR without an amount, so customers can save it or pay
     // next time; it never asks for this bill's amount again.
     shopUpiLink: !pay && voucher.status !== "cancelled" && branding.showUpiQr !== false
@@ -366,9 +390,10 @@ export function salesInvoicePresentation(invoice) {
 }
 
 // Sale, purchase, receipt, and payment vouchers share one document the lists can open.
-export function buildVoucherDocument({ voucher, party = null, accounts = [], company = null, workspace = {}, outstanding = null, itemLines = [] }) {
+export function buildVoucherDocument({ voucher, party = null, accounts = [], company = null, workspace = {}, outstanding = null, itemLines = [], vouchers = null }) {
   if (!voucher || !canOpenVoucherDocument(voucher.voucherType)) return null;
   const invoice = buildSalesInvoice({
+    vouchers,
     voucher,
     party,
     accounts,
@@ -401,6 +426,7 @@ export function buildVoucherDocument({ voucher, party = null, accounts = [], com
       payableAmount: 0,
       showUpiQr: false,
       shopUpiLink: "",
+      previousBalance: null,
     };
   }
   if (voucher.voucherType === "purchase") {
@@ -419,6 +445,7 @@ export function buildVoucherDocument({ voucher, party = null, accounts = [], com
       payableAmount: 0,
       showUpiQr: false,
       shopUpiLink: "",
+      previousBalance: null,
     };
   }
   const received = voucher.voucherType === "receipt";
@@ -440,6 +467,7 @@ export function buildVoucherDocument({ voucher, party = null, accounts = [], com
     payableAmount: 0,
     showUpiQr: false,
     shopUpiLink: "",
+    previousBalance: null,
   };
 }
 

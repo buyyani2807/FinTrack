@@ -129,3 +129,33 @@ test("khata bill prints the previous balance and the customer's total balance", 
   assert.equal(buildOfflineReceiptInvoice({ bill: { ...counterBill("paid"), previousBalance: 0 }, companyName: "S" }).previousBalance, null);
   assert.equal(salesInvoicePdfModel({ ...buildOfflineReceiptInvoice({ bill: counterBill("credit"), companyName: "S" }), money, posSlip: true }).retail.summary, undefined);
 });
+
+test("sales invoice shows the customer's balance before it from earlier vouchers", async () => {
+  const { salesInvoicePdfModel } = await import("../src/features/accounts/io/salesInvoicePdf.js");
+  const { partyBalanceBefore } = await import("../src/features/accounts/model/salesInvoiceModel.js");
+  const books = [
+    { id: "ar", code: "1100", name: "Accounts Receivable", type: "asset", subtype: "receivable", accountType: "receivable" },
+    { id: "sales", code: "4100", name: "Sales", type: "income" },
+    { id: "cash", code: "1000", name: "Cash", type: "asset", subtype: "cash" },
+  ];
+  const sale = (id, date, amount, at) => ({ id, voucherNumber: id, date, postedAt: at, voucherType: "sales", status: "posted", partyId: "p1",
+    lines: [{ coaId: "ar", debit: amount, credit: 0 }, { coaId: "sales", debit: 0, credit: amount }] });
+  const receipt = (id, date, amount, at) => ({ id, voucherNumber: id, date, postedAt: at, voucherType: "receipt", status: "posted", partyId: "p1",
+    lines: [{ coaId: "cash", debit: amount, credit: 0 }, { coaId: "ar", debit: 0, credit: amount }] });
+  const party = { id: "p1", name: "PADMAVATHI MESS", partyType: "customer" };
+  const vouchers = [
+    sale("S1", "2026-12-01", 50000, "2026-12-01T05:00:00Z"),
+    receipt("R1", "2026-12-03", 4451.5, "2026-12-03T05:00:00Z"),
+    sale("S2", "2026-12-05", 4202, "2026-12-05T13:30:00Z"),
+    sale("S3", "2026-12-06", 999, "2026-12-06T05:00:00Z"),
+  ];
+  assert.equal(partyBalanceBefore({ accounts: books, vouchers, party, voucher: vouchers[2] }), 45548.5);
+  const invoice = buildSalesInvoice({ voucher: vouchers[2], party, accounts: books, company: { name: "Ruchi" }, workspace: {}, vouchers });
+  assert.equal(invoice.previousBalance, 45548.5);
+  const model = salesInvoicePdfModel({ ...invoice, money: v => `Rs.${v}` });
+  const rows = Object.fromEntries(model.retail.summary.map(row => [row.label, row.value]));
+  assert.equal(rows["Previous Balance"], "Rs.45548.5");
+  assert.equal(rows["Total Balance"], "Rs.49750.5");
+  // Without the voucher list (older callers) nothing changes.
+  assert.equal(buildSalesInvoice({ voucher: vouchers[2], party, accounts: books, company: { name: "Ruchi" }, workspace: {} }).previousBalance, null);
+});

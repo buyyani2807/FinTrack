@@ -44,6 +44,7 @@ export function VouchersSection({
   onDeleteAttachment,
   listPage,
   setListPage,
+  vouchers = [],
 }) {
   const { sorted, direction, toggle } = useDateSort(shownVouchers, "date");
   const paged = pageSlice(sorted, listPage);
@@ -75,6 +76,7 @@ export function VouchersSection({
     token,
     askReason,
     shownVouchers: sorted,
+    vouchers,
     showAdjacentVoucher,
     parties,
     accounts,

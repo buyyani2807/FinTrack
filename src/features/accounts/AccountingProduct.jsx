@@ -591,6 +591,7 @@ export function AccountsModule({ token, close, onOpenCashbook, logout, workspace
       company: company ? { ...company, documentSettings } : null,
       workspace,
       itemLines: voucherItemLines.filter(line => line.voucherId === voucher.id),
+      vouchers,
     });
     setSalesInvoiceSuccess(built);
     setPendingSalesInvoiceId(null);
@@ -611,6 +612,7 @@ export function AccountsModule({ token, close, onOpenCashbook, logout, workspace
       company: company ? { ...company, documentSettings } : null,
       workspace,
       itemLines: voucherItemLines.filter(line => line.voucherId === voucher.id),
+      vouchers,
     });
     if (!built) return;
     printSalesInvoicePdf(withCounterReceiptPrint(built, counterSettings.printFormat));
@@ -633,6 +635,7 @@ export function AccountsModule({ token, close, onOpenCashbook, logout, workspace
       company: company ? { ...company, documentSettings } : null,
       workspace,
       itemLines: voucherItemLines.filter(line => line.voucherId === voucher.id),
+      vouchers,
     });
     setPendingCounterWhatsAppId(null);
     if (!built) { setNotice("Could not build this bill for WhatsApp."); return; }
@@ -2303,6 +2306,7 @@ const openVoucher = () => {
       workspace,
       itemLines: voucherItemLines.filter(line => line.voucherId === voucher.id),
       outstanding: row.outstanding,
+      vouchers,
     });
     if (document) setSalesInvoiceView(document);
   };
@@ -2901,6 +2905,7 @@ const openVoucher = () => {
         />}
 
         {section === "vouchers" && <VouchersSection
+          vouchers={vouchers}
           canWrite={canWrite}
           openSimple={openSimple}
           search={search}

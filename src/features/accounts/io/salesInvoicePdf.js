@@ -173,11 +173,11 @@ const customTerms = terms => {
 };
 
 /** Previous khata balance and the customer's balance after this bill, or null. */
-export function khataBalances(invoice) {
+export function khataBalances(invoice, billBalance = null) {
   if (invoice?.previousBalance == null || !Number.isFinite(Number(invoice.previousBalance))) return null;
   const amount = Number(invoice.amount || 0);
   const onCredit = /credit|khata/i.test(String(invoice.settlement || ""));
-  const thisBill = onCredit ? amount : Math.max(0, Number(invoice.outstanding || 0));
+  const thisBill = billBalance != null ? Number(billBalance) : (onCredit ? amount : Math.max(0, Number(invoice.outstanding || 0)));
   const previous = Math.round(Number(invoice.previousBalance) * 100) / 100;
   return { previous, thisBill, total: Math.round((previous + thisBill) * 100) / 100 };
 }
@@ -244,13 +244,13 @@ function retailBillModel(invoice, { dateValue, hasGst, qtyTotal, taxSheet = null
     total: m(amount),
     received: m(amount - balance),
     balance: m(balance),
-    ...(!isInvoice && khataBalances(invoice) ? {
+    ...(khataBalances(invoice, balance) ? {
       summary: [
         { label: "Total Amount", value: m(amount), bold: true, big: true, rule: true },
         { label: "Received Amount", value: m(amount - balance) },
-        { label: "This Bill Balance", value: m(balance), rule: true },
-        { label: "Previous Balance", value: m(khataBalances(invoice).previous) },
-        { label: "Total Balance", value: m(khataBalances(invoice).total), bold: true, rule: true },
+        { label: isInvoice ? "This Invoice Balance" : "This Bill Balance", value: m(balance), rule: true },
+        { label: "Previous Balance", value: m(khataBalances(invoice, balance).previous) },
+        { label: "Total Balance", value: m(khataBalances(invoice, balance).total), bold: true, rule: true },
       ],
     } : {}),
     settlement: invoice.settlement || "",

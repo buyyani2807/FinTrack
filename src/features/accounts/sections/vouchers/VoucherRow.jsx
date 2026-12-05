@@ -58,6 +58,7 @@ export function VoucherExpandPanel({
   token,
   askReason,
   shownVouchers,
+  vouchers = [],
   showAdjacentVoucher,
   parties,
   accounts,
@@ -105,6 +106,7 @@ export function VoucherExpandPanel({
                 company: activeCompany,
                 workspace,
                 itemLines: voucherItemLines.filter(line => line.voucherId === voucher.id),
+                vouchers,
               }),
               shareLink: token && activeCompany?.id ? { token, companyId: activeCompany.id } : null,
             }}
