@@ -160,3 +160,24 @@ test("a brand or category that only repeats the item name is left blank", () => 
   assert.equal(rows[1].brand, "Lux");
   assert.equal(rows[1].categoryName, "Bath");
 });
+
+test("stock summary reports: unit inside the quantity is used when there is no Unit column", () => {
+  const rows = parseItemCsv([
+    "[RUCHI RICE MART GODOWN] Stock Summary Report",
+    "Name,Item Code,Item Category Name,Selling Price,Purchase Price,Stock Quantity,Stock Value",
+    "AAVALU MOTA LOOSE,14,KIRANA,60.0,37.0,12.5 KGS,462.5",
+    "ATTA 1 KG PKT,20,KIRANA,55.0,48.0,3.0 PCS,144.0",
+    "SUGAR LOOSE,21,KIRANA,44.0,40.0,-2.0 KGS,0.0",
+    "SALT,22,KIRANA,20,18,7,",
+  ].join("\n"));
+  assert.equal(rows[0].unit, "Kg");
+  assert.equal(rows[0].openingStock, "12.5");
+  assert.equal(rows[0].openingRate, "37");
+  assert.equal(rows[1].unit, "Piece");
+  assert.equal(rows[1].openingStock, "3");
+  assert.equal(rows[2].openingStock, "0");
+  assert.equal(rows[2].unit, "Kg");
+  assert.equal(rows[3].unit, "Nos");
+  const plan = planItemImport(rows, []);
+  assert.equal(plan.invalid.length, 0);
+});

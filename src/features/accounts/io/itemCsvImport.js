@@ -188,7 +188,12 @@ function toItemRow(raw) {
   const name = String(raw.name || "").trim();
   const barcode = String(raw.barcode || "").trim();
   const skuRaw = String(raw.sku || "").trim() || barcode || (name ? skuFromName(name) : "");
-  const openingStock = numberIn(raw.openingStock) || "0";
+  // Stock reports often write the unit inside the quantity ("12.5 KGS", "3 PCS") and have no
+  // Unit column; use it then. A negative closing stock is not an opening balance, so it becomes 0.
+  const stockText = String(raw.openingStock ?? "").trim();
+  const unitInQty = stockText.match(/^-?\s*[\d.,]+\s*([A-Za-z][A-Za-z. ]*?)\s*$/)?.[1] || "";
+  const unitText = String(raw.unit || "").trim() || unitInQty;
+  const openingStock = /^-\s*\d/.test(stockText) ? "0" : (numberIn(stockText) || "0");
   let openingRate = numberIn(raw.openingRate);
   const openingValue = Number(numberIn(raw.openingValue) || 0);
   if (!openingRate && openingValue > 0 && Number(openingStock) > 0) {
@@ -208,7 +213,7 @@ function toItemRow(raw) {
     brand: sameAsName(raw.brand),
     batchNo: String(raw.batchNo || "").trim(),
     expiryDate: isoDate(raw.expiryDate),
-    unit: unitFor(raw.unit),
+    unit: unitFor(unitText),
     categoryName: sameAsName(raw.category),
     sellingPrice: numberIn(raw.sellingPrice) || "0",
     purchasePrice: numberIn(raw.purchasePrice) || "0",
