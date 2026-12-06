@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { FileText, MessageCircle, Receipt } from "lucide-react";
 import { RevealProvider } from "../../components/ui/Reveal.jsx";
 import { ModuleParts } from "./ModuleParts.jsx";
-import { ModeSwitch, ModuleClosing, ModuleFaq, ModuleHero, SectionHead, Tile } from "./ModuleKit.jsx";
+import { ModeSwitch, ModuleClosing, ModuleFaq, ModuleHero, ModuleVideo, SectionHead, Tile } from "./ModuleKit.jsx";
 
 // Sample figures in the tile pictures match the demo workspace in the product screenshots.
 const LIST = [
@@ -22,6 +22,7 @@ export function FinancePage({ feature }) {
   useEffect(() => { document.title = "Finance — MyFinTracker"; }, []);
   return <RevealProvider intent="landing"><ModuleParts module="finance"><div className="hm-home fx">
     <ModuleHero name="Finance" title="Every loan and every collection, in one lending book." lead={feature.summary} appPath={feature.appPath} scene="finance" frameLabel="Daily Finance · Today’s collections" />
+    <ModuleVideo module="finance" name="Finance" />
 
     <section className="fx-sec fx-bento-sec">
       <div className="mkt-wrap">

@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowRight, Check, FileText, Info, ScanLine } from "luci
 import { Reveal, RevealProvider } from "../../components/ui/Reveal.jsx";
 import { featureBySlug, MODULE_FEATURES } from "./catalog.js";
 import { FeatureIcon } from "./icons.jsx";
-import { ModeSwitch, ModuleClosing, ModuleFaq, ModuleHero, SectionHead, Tile } from "./ModuleKit.jsx";
+import { ModeSwitch, ModuleClosing, ModuleFaq, ModuleHero, ModuleVideo, SectionHead, Tile } from "./ModuleKit.jsx";
 import { ModuleParts } from "./ModuleParts.jsx";
 import { useFeaturePath, usePartLink } from "./moduleParts.js";
 
@@ -41,6 +41,7 @@ export function AiPage({ feature }) {
       scene="ai-overview"
       frameLabel="Accounts · AI Review"
     />
+    <ModuleVideo module="ai" name="AI" />
 
     <section className="fx-sec fx-bento-sec">
       <div className="mkt-wrap">

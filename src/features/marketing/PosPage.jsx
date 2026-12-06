@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { AlertTriangle, Check, Lock, MessageCircle, Printer, Search, WifiOff } from "lucide-react";
 import { RevealProvider } from "../../components/ui/Reveal.jsx";
 import { ModuleParts } from "./ModuleParts.jsx";
-import { ModeSwitch, ModuleClosing, ModuleFaq, ModuleHero, SectionHead, Tile } from "./ModuleKit.jsx";
+import { ModeSwitch, ModuleClosing, ModuleFaq, ModuleHero, ModuleVideo, SectionHead, Tile } from "./ModuleKit.jsx";
 
 // Sample figures in the tile pictures; totals and change are the sums of their lines.
 const ITEMS = ["Basmati Rice", "Sunflower Oil", "Toor Dal", "Tea Powder", "Sugar 1kg", "Atta 5kg"];
@@ -26,6 +26,7 @@ export function PosPage({ feature }) {
       scene="accounts-counter"
       frameLabel="Counter · Till"
     />
+    <ModuleVideo module="counter-pos" name="POS" />
 
     <section className="fx-sec fx-bento-sec">
       <div className="mkt-wrap">

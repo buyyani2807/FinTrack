@@ -1435,6 +1435,17 @@ html[data-theme="dark"] .hm-home .mkt-btn:not(.primary):not(.light) { border-col
 .fx-frame-bar span { margin-left: 8px; }
 .fx-frame .mkt-shot { border: 0; border-radius: 0; box-shadow: none; }
 .fx-bento-sec { padding-top: calc(220px + 96px); }
+/* Module demo video: sits under the hero, so it takes over the space the overlapping frame needs. */
+.fx-sec.fx-video-sec { padding-top: calc(220px + 96px); padding-bottom: 0; }
+.fx-video-sec + .fx-bento-sec { padding-top: 96px; }
+.fx-video { position: relative; max-width: 1060px; margin: 0 auto; overflow: hidden; aspect-ratio: 16 / 9; border: 2px solid var(--hm-ink); border-radius: 22px; background: #0c2122; box-shadow: 12px 12px 0 var(--hm-ink); }
+.fx-video video { display: block; width: 100%; height: 100%; object-fit: cover; background: #0c2122; }
+.fx-video-play { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; border: 0; background: rgba(3, 20, 21, 0.28); color: #ffffff; font: inherit; font-size: var(--ft-type-ui); font-weight: 800; cursor: pointer; }
+.mkt .fx-video-icon { display: grid; color: #ffffff; place-items: center; width: 84px; height: 84px; padding-left: 5px; border-radius: 999px; background: var(--mkt-accent); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); transition: transform 0.2s ease; }
+.mkt .fx-video-label { padding: 8px 16px; border-radius: 999px; background: rgba(3, 20, 21, 0.82); color: #ffffff; }
+.fx-video-play:hover .fx-video-icon, .fx-video-play:focus-visible .fx-video-icon { transform: scale(1.06); }
+.fx-video-play:focus-visible { outline: 3px solid var(--mkt-accent-2); outline-offset: -6px; border-radius: 20px; }
+.mkt .fx-video-note { max-width: 1060px; margin: 18px auto 0; color: inherit; opacity: 0.72; font-size: var(--ft-type-secondary); text-align: center; }
 
 /* Feature bento */
 .fx-bento { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(300px, auto); gap: 20px; }
@@ -1731,6 +1742,7 @@ html[data-theme="dark"] .mkt :is(.fx-segment button[aria-selected="true"], .fx-p
   .fx-book { grid-template-columns: 1fr; gap: 36px; }
   .fx-frame-wrap { margin-bottom: -120px; }
   .fx-bento-sec { padding-top: calc(120px + 72px); }
+  .fx-sec.fx-video-sec { padding-top: calc(120px + 72px); }
 }
 @media (max-width: 560px) {
   .fx-sec, .fx-end { padding: 56px 0; }
@@ -1745,6 +1757,10 @@ html[data-theme="dark"] .mkt :is(.fx-segment button[aria-selected="true"], .fx-p
   .fx-frame-bar span { display: none; }
   .fx-frame-wrap { margin-top: 36px; margin-bottom: -60px; }
   .fx-bento-sec { padding-top: calc(60px + 48px); }
+  .fx-sec.fx-video-sec { padding-top: calc(60px + 48px); padding-bottom: 0; }
+  .fx-video-sec + .fx-bento-sec { padding-top: 56px; }
+  .fx-video { border-radius: 14px; box-shadow: 6px 6px 0 var(--hm-ink); }
+  .fx-video-icon { width: 64px; height: 64px; }
   .fx-segment { display: flex; }
   .fx-segment button { flex: 1; }
   .fx-customer dl { grid-template-columns: 1fr; }
@@ -1753,6 +1769,7 @@ html[data-theme="dark"] .mkt :is(.fx-segment button[aria-selected="true"], .fx-p
 }
 @media (prefers-reduced-motion: reduce) {
   .fx-book-copy, .fx-book-shot, .fx-live i { animation: none; }
+  .fx-video-icon { transition: none; }
 }
 
 /* Security keeps the original point cards and trust row. Backgrounds are the same white and teal as the other module pages. */

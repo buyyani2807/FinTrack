@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { FileText } from "lucide-react";
 import { RevealProvider } from "../../components/ui/Reveal.jsx";
 import { ModuleParts } from "./ModuleParts.jsx";
-import { ModeSwitch, ModuleClosing, ModuleFaq, ModuleHero, SectionHead, Tile } from "./ModuleKit.jsx";
+import { ModeSwitch, ModuleClosing, ModuleFaq, ModuleHero, ModuleVideo, SectionHead, Tile } from "./ModuleKit.jsx";
 
 // Sample figures match the Gold 2 Lakh scheme in the product screenshots.
 const BIDS = [
@@ -27,6 +27,7 @@ export function ChitPage({ feature }) {
       scene="chit-scheme"
       frameLabel="Chit Fund · Gold 2 Lakh · Apr 2026"
     />
+    <ModuleVideo module="auction-chit" name="Chit Fund" />
 
     <section className="fx-sec fx-bento-sec">
       <div className="mkt-wrap">

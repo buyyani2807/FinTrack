@@ -14,6 +14,8 @@ self.addEventListener("fetch", event => {
   // Never cache authenticated/API responses. Caching these can expose stale staff
   // data after logout and can make permission changes appear not to take effect.
   if (event.request.method !== "GET" || requestUrl.origin !== location.origin || requestUrl.pathname.startsWith("/api/")) return;
+  // Videos stream with range requests, which the Cache API cannot store; let the browser fetch them directly.
+  if (requestUrl.pathname.startsWith("/videos/")) return;
   event.respondWith(fetch(event.request).then(response => {
     const copy = response.clone();
     caches.open(CACHE).then(cache => cache.put(event.request, copy));

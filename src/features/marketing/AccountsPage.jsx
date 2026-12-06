@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowRight, Check, Paperclip } from "lucide-react";
 import { Reveal, RevealProvider } from "../../components/ui/Reveal.jsx";
 import { featureBySlug } from "./catalog.js";
 import { FeatureIcon } from "./icons.jsx";
-import { ModeSwitch, ModuleClosing, ModuleFaq, ModuleHero, SectionHead, Tile } from "./ModuleKit.jsx";
+import { ModeSwitch, ModuleClosing, ModuleFaq, ModuleHero, ModuleVideo, SectionHead, Tile } from "./ModuleKit.jsx";
 import { ModuleParts } from "./ModuleParts.jsx";
 import { useFeaturePath, usePartLink } from "./moduleParts.js";
 
@@ -44,6 +44,7 @@ export function AccountsPage({ feature }) {
       scene="accounts-overview"
       frameLabel="Accounts · Overview"
     />
+    <ModuleVideo module="accounts-overview" name="Accounts" />
 
     <section className="fx-sec fx-bento-sec">
       <div className="mkt-wrap">

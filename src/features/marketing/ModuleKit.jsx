@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router";
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Play } from "lucide-react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "../../components/ui/Accordion.jsx";
 import { Reveal } from "../../components/ui/Reveal.jsx";
 import { APP_MODULES, MODULE_FEATURES, featureBySlug, moduleForFeature } from "./catalog.js";
@@ -9,6 +9,7 @@ import { useFeaturePath, usePartLink } from "./moduleParts.js";
 import { featurePath, marketingPaths } from "./paths.js";
 import { ProductCta } from "./ProductCta.jsx";
 import { ProductPreview } from "./ProductPreview.jsx";
+import { MODULE_VIDEOS } from "./videos.js";
 import { priceForPeriod } from "../commercial/moduleProducts.js";
 
 const MONTHLY = priceForPeriod("monthly");
@@ -32,6 +33,45 @@ export function ModuleHero({ name, title, lead, appPath, scene, frameLabel }) {
         <ProductPreview scene={scene} />
       </div>
     </Reveal>
+  </section>;
+}
+
+// A short captioned tour of the module. Nothing downloads until the visitor presses play.
+export function ModuleVideo({ module, name }) {
+  const video = MODULE_VIDEOS[module];
+  const ref = useRef(null);
+  const [started, setStarted] = useState(false);
+  if (!video) return null;
+  const play = () => {
+    setStarted(true);
+    ref.current?.play().catch(() => {});
+  };
+  return <section className="fx-sec fx-video-sec" aria-labelledby={`fx-video-${module}`}>
+    <div className="mkt-wrap">
+      <header className="fx-head">
+        <Reveal as="p" className="fx-eyebrow">Watch the tour</Reveal>
+        <Reveal as="h2" index={1} id={`fx-video-${module}`}>See {name} at work in {video.seconds} seconds.</Reveal>
+      </header>
+      <Reveal className="fx-video" index={2}>
+        <video
+          ref={ref}
+          src={video.src}
+          poster={video.poster}
+          preload="none"
+          playsInline
+          controls={started}
+          width="1920"
+          height="1080"
+          aria-label={`${name} demo: a ${video.seconds}-second walkthrough with on-screen captions`}
+          onPlay={() => setStarted(true)}
+        />
+        {started ? null : <button type="button" className="fx-video-play" onClick={play}>
+          <span className="fx-video-icon" aria-hidden="true"><Play size={26} fill="currentColor" /></span>
+          <span className="fx-video-label">Play the {video.seconds}-second tour</span>
+        </button>}
+      </Reveal>
+      <Reveal as="p" className="fx-video-note" index={3}>Turn the sound on for the full tour. Every step is also captioned on screen.</Reveal>
+    </div>
   </section>;
 }
 
