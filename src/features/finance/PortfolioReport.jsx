@@ -9,7 +9,8 @@ import { financeKindLabel } from "./model/collectionStaff";
 import { annualRate, loanBalance, loanPaid, loanStatus, monthlyBalance, today } from "./model/loanState.js";
 import { paymentValue } from "./model/paymentFormat.js";
 import { investedAmount, realizedLoss, realizedProfit } from "./model/pnl.js";
-import { downloadCustomerReport, downloadDailyReport, downloadProfitLossReport } from "./io/reportDownloads.js";
+import { downloadCollectionPeriodReport, downloadCustomerReport, downloadDailyReport, downloadProfitLossPeriodReport, downloadProfitLossReport } from "./io/reportDownloads.js";
+import { REPORT_PERIOD_PRESETS, collectionPeriodSummary, filterCollectionPeriodAccounts, filterProfitLossPeriodAccounts, periodError, presetRange, profitLossPeriodRow } from "./model/reportPeriod.js";
 import { accountStatusLabel, filterCollectionReportAccounts, filterProfitLossAccounts } from "./model/reports.js";
 
 export function PinResetModal({ title, currentPin, onSave, close }) {
@@ -95,18 +96,107 @@ export function ChitFundMonthReport({ token }) {
     {!busy && !schemes.length && <p className="small spacer">No Chit Fund schemes yet.</p>}
   </>;
 }
+function PeriodFields({ period, from, to, onPeriod, onFrom, onTo, singleDay, allTime, dayLabel = "Report date", day, onDay }) {
+  const max = today();
+  return <>
+    <Field label="Report period"><Select value={period} onChange={e => onPeriod(e.target.value)}>
+      {singleDay && <option value="day">Single day</option>}
+      {allTime && <option value="all">All time</option>}
+      {REPORT_PERIOD_PRESETS.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+    </Select></Field>
+    {period === "day" ? <Field label={dayLabel}><input type="date" value={day} onChange={e => onDay(e.target.value)} /></Field>
+      : period === "all" ? <Field label="Dates"><input value="Since the first account" disabled /></Field>
+        : <div className="field"><label>From – To</label><div style={{ display: "flex", gap: 8 }}><input type="date" aria-label="From date" style={{ flex: 1, minWidth: 0 }} max={to || max} value={from} onChange={e => onFrom(e.target.value)} /><input type="date" aria-label="To date" style={{ flex: 1, minWidth: 0 }} min={from || undefined} max={max} value={to} onChange={e => onTo(e.target.value)} /></div></div>}
+  </>;
+}
+const usePeriod = initial => {
+  const [period, setPeriodId] = useState(initial);
+  const [range, setRange] = useState(presetRange("this-month"));
+  const setPeriod = next => { setPeriodId(next); const preset = presetRange(next); if (preset) setRange(preset); };
+  return {
+    period, from: range.from, to: range.to, setPeriod,
+    setFrom: value => { setPeriodId(current => (current === "day" || current === "all" ? current : "custom")); setRange(current => ({ ...current, from: value })); },
+    setTo: value => { setPeriodId(current => (current === "day" || current === "all" ? current : "custom")); setRange(current => ({ ...current, to: value })); },
+  };
+};
 export function PortfolioReport({ loans, token, close, lockedKind, showChit = true, embedded = false, title = "Reports" }) {
   const [tab, setTab] = useState("collections"), [kind, setKind] = useState(lockedKind || "all"), [status, setStatus] = useState("all"), [customer, setCustomer] = useState(""), [reportDate, setReportDate] = useState(today()), [error, setError] = useState(""), [notice, setNotice] = useState("");
+  const collectionPeriod = usePeriod("day"), profitPeriod = usePeriod("all");
   useEffect(() => { if (lockedKind) setKind(lockedKind); }, [lockedKind]);
-  const collectionAccounts = filterCollectionReportAccounts(loans, { kind, customer, statusOf: loanStatus, date: reportDate });
-  const profitAccounts = filterProfitLossAccounts(loans, { kind, status, customer, statusOf: loanStatus });
-  const collectionTotal = key => collectionAccounts.reduce((sum, loan) => sum + key(loan), 0);
-  const profitTotal = key => profitAccounts.reduce((sum, loan) => sum + key(loan), 0);
-  const daily = profitAccounts.filter(loan => loan.kind === "daily"), monthly = profitAccounts.filter(loan => loan.kind === "monthly");
-  const profitNet = profitTotal(realizedProfit) - profitTotal(realizedLoss);
-  const downloadCollections = () => { try { setNotice(""); setError(""); downloadDailyReport(collectionAccounts, reportDate); setNotice("Collection report downloaded."); } catch (e) { setError(e.message); } };
-  const downloadProfit = () => { try { setNotice(""); setError(""); downloadProfitLossReport(profitAccounts, { kind, status, customer, generatedOn: today() }); setNotice("Profit & Loss report downloaded."); } catch (e) { setError(e.message); } };
-  const body = <><div className="row table-head"><h2 className="title">{title}</h2><SegmentedControl label="Report" options={[{ id: "collections", label: lockedKind === "monthly" ? "Collection report" : lockedKind === "daily" ? "Daily collection report" : "Collection Reports" }, { id: "profit", label: lockedKind === "monthly" ? "Monthly P&L" : lockedKind === "daily" ? "Daily P&L" : "Profit & Loss Report" }, ...(showChit ? [{ id: "chit", label: "Chit Fund" }] : [])]} value={tab} onChange={next => { setTab(next); setError(""); setNotice(""); }} /></div>{tab === "collections" ? <><p className="copy spacer">Review and download {lockedKind === "monthly" ? "Monthly" : lockedKind === "daily" ? "Daily" : "Daily and Monthly"} collection activity on a selected date: active customers, plus anyone who paid that day (including accounts closed that day).</p><div className="form spacer"><Field label="Collection report date"><input type="date" value={reportDate} onChange={e => setReportDate(e.target.value)} /></Field><Field label="Finance type"><Select value={kind} disabled={Boolean(lockedKind)} onChange={e => setKind(e.target.value)}><option value="all">Daily + Monthly</option><option value="daily">Daily finance</option><option value="monthly">Monthly finance</option></Select></Field><Field className="span" label="Customer"><input placeholder="Filter by customer name" value={customer} onChange={e => setCustomer(e.target.value)} /></Field></div><div className="grid metrics"><Metric label="Accounts in report" value={collectionAccounts.length} color="blue" /><Metric label="Expected collection" value={money(collectionAccounts.reduce((sum, loan) => sum + (loan.kind === "daily" ? loan.dailyCollection : Math.round(monthlyBalance(loan, reportDate) * annualRate(loan, reportDate) / 100)), 0))} color="gold" /><Metric label="Collected on selected date" value={money(collectionAccounts.reduce((sum, loan) => sum + (loan.transactions || []).filter(t => t.date === reportDate).reduce((value, t) => value + paymentValue(loan, t), 0), 0))} color="green" /><Metric label="Outstanding" value={money(collectionTotal(loanBalance))} color="red" /></div>{error && <p className="red small">{error}</p>}{notice && <p className="green small">{notice}</p>}<div className="row spacer"><span className="small">The download includes active customers and anyone who paid on this date, with expected and actual collection, notes, and Collected By.</span><Button className="primary" onClick={downloadCollections}>Download collection report</Button></div></> : tab === "profit" ? <><p className="copy spacer">Financial position based on the saved Daily and Monthly finance transactions. Outstanding amounts are receivables, not losses.</p><div className="form spacer"><Field label="Finance type"><Select value={kind} disabled={Boolean(lockedKind)} onChange={e => setKind(e.target.value)}><option value="all">Daily + Monthly</option><option value="daily">Daily finance</option><option value="monthly">Monthly finance</option></Select></Field><Field label="Account status"><Select value={status} onChange={e => setStatus(e.target.value)}><option value="all">All statuses</option><option value="active">Active</option><option value="closed">Closed</option><option value="bankrupt">Bankrupt</option></Select></Field><Field label="Customer"><input placeholder="Filter by customer name" value={customer} onChange={e => setCustomer(e.target.value)} /></Field></div><div className="grid metrics"><Metric label="Paid to customers" value={money(profitTotal(investedAmount))} color="gold" /><Metric label="Total collected" value={money(profitTotal(loanPaid))} color="green" /><Metric label="Outstanding / receivable" value={money(profitTotal(loanBalance))} color="red" /><Metric label="Realized profit" value={money(profitTotal(realizedProfit))} color="green" /><Metric label="Loss / bankrupt" value={money(profitTotal(realizedLoss))} color="red" /><Metric label="Net profit / loss" value={money(profitNet)} color={profitNet < 0 ? "red" : "green"} /></div><div className="grid two spacer"><div className="card"><strong>Daily finance</strong><p className="small">Paid to customers: {money(daily.reduce((sum, loan) => sum + investedAmount(loan), 0))} · Collected: {money(daily.reduce((sum, loan) => sum + loanPaid(loan), 0))}</p><p className="small">Profit: {money(daily.reduce((sum, loan) => sum + realizedProfit(loan), 0))} · Loss: {money(daily.reduce((sum, loan) => sum + realizedLoss(loan), 0))} · Outstanding: {money(daily.reduce((sum, loan) => sum + loanBalance(loan), 0))}</p></div><div className="card"><strong>Monthly finance</strong><p className="small">Paid to customers: {money(monthly.reduce((sum, loan) => sum + investedAmount(loan), 0))} · Collected: {money(monthly.reduce((sum, loan) => sum + loanPaid(loan), 0))}</p><p className="small">Profit: {money(monthly.reduce((sum, loan) => sum + realizedProfit(loan), 0))} · Loss: {money(monthly.reduce((sum, loan) => sum + realizedLoss(loan), 0))} · Outstanding: {money(monthly.reduce((sum, loan) => sum + loanBalance(loan), 0))}</p></div></div>{error && <p className="red small">{error}</p>}{notice && <p className="green small">{notice}</p>}<div className="row spacer"><span className="small">The download includes the selected filters, totals, and every account shown below. Generated on {today()}.</span><Button className="primary" onClick={downloadProfit}>Download Profit &amp; Loss report</Button></div><div className="table spacer"><table><thead><tr><th>Customer</th><th>Finance type</th><th>Status</th><th>Paid to customers</th><th>Total collected</th><th>Outstanding</th><th>Realized profit</th><th>Loss</th><th>Net profit / loss</th></tr></thead><tbody>{profitAccounts.length ? profitAccounts.map(loan => { const rowNet = realizedProfit(loan) - realizedLoss(loan); return <tr key={loan.id}><td>{loan.customerName}</td><td>{financeKindLabel(loan.kind)}</td><td>{accountStatusLabel(loanStatus(loan))}</td><td>{money(investedAmount(loan))}</td><td>{money(loanPaid(loan))}</td><td>{money(loanBalance(loan))}</td><td>{money(realizedProfit(loan))}</td><td>{money(realizedLoss(loan))}</td><td>{money(rowNet)}</td></tr>; }) : <tr><td colSpan="9">No accounts match these filters.</td></tr>}</tbody></table></div></> : showChit ? <ChitFundMonthReport token={token} /> : null}</>;
+  const kindName = lockedKind === "monthly" ? "Monthly" : lockedKind === "daily" ? "Daily" : "Daily and Monthly";
+  const singleDay = collectionPeriod.period === "day";
+  const collectionRangeError = singleDay ? "" : periodError(collectionPeriod.from, collectionPeriod.to);
+  const collectionAccounts = singleDay
+    ? filterCollectionReportAccounts(loans, { kind, customer, statusOf: loanStatus, date: reportDate })
+    : collectionRangeError ? [] : filterCollectionPeriodAccounts(loans, { kind, customer, statusOf: loanStatus, from: collectionPeriod.from, to: collectionPeriod.to });
+  const rangeSummary = !singleDay && !collectionRangeError ? collectionPeriodSummary(collectionAccounts, collectionPeriod.from, collectionPeriod.to) : null;
+  const allTime = profitPeriod.period === "all";
+  const profitRangeError = allTime ? "" : periodError(profitPeriod.from, profitPeriod.to);
+  const filteredProfitAccounts = filterProfitLossAccounts(loans, { kind, status, customer, statusOf: loanStatus });
+  const profitAccounts = allTime ? filteredProfitAccounts : profitRangeError ? [] : filterProfitLossPeriodAccounts(filteredProfitAccounts, { from: profitPeriod.from, to: profitPeriod.to });
+  const figures = loan => allTime
+    ? { paidOut: investedAmount(loan), collected: loanPaid(loan), outstanding: loanBalance(loan), profit: realizedProfit(loan), loss: realizedLoss(loan) }
+    : profitLossPeriodRow(loan, profitPeriod.from, profitPeriod.to);
+  const profitRows = profitAccounts.map(loan => ({ loan, ...figures(loan) }));
+  const sumOf = (rows, key) => rows.reduce((sum, row) => sum + Number(row[key] || 0), 0);
+  const profitNet = sumOf(profitRows, "profit") - sumOf(profitRows, "loss");
+  const dailyRows = profitRows.filter(row => row.loan.kind === "daily"), monthlyRows = profitRows.filter(row => row.loan.kind === "monthly");
+  const periodText = range => `${range.from} to ${range.to}`;
+  const downloadCollections = () => { try { setNotice(""); setError(""); if (singleDay) downloadDailyReport(collectionAccounts, reportDate); else downloadCollectionPeriodReport(collectionAccounts, { from: collectionPeriod.from, to: collectionPeriod.to, kind, customer }); setNotice("Collection report downloaded."); } catch (e) { setError(e.message); } };
+  const downloadProfit = () => { try { setNotice(""); setError(""); if (allTime) downloadProfitLossReport(profitAccounts, { kind, status, customer, generatedOn: today() }); else downloadProfitLossPeriodReport(profitAccounts, { from: profitPeriod.from, to: profitPeriod.to, kind, status, customer, generatedOn: today() }); setNotice("Profit & Loss report downloaded."); } catch (e) { setError(e.message); } };
+  const kindField = <Field label="Finance type"><Select value={kind} disabled={Boolean(lockedKind)} onChange={e => setKind(e.target.value)}><option value="all">Daily + Monthly</option><option value="daily">Daily finance</option><option value="monthly">Monthly finance</option></Select></Field>;
+  const messages = <>{error && <p className="red small">{error}</p>}{notice && <p className="green small">{notice}</p>}</>;
+  const collectionsTab = <>
+    <p className="copy spacer">{singleDay
+      ? `Review and download ${kindName} collection activity on a selected date: active customers, plus anyone who paid that day (including accounts closed that day).`
+      : `Review and download ${kindName} collections for a period: what was due, what was collected (cash, UPI, bank), day by day and payment by payment.`}</p>
+    <div className="form spacer">
+      <PeriodFields singleDay period={collectionPeriod.period} from={collectionPeriod.from} to={collectionPeriod.to} onPeriod={next => { collectionPeriod.setPeriod(next); setError(""); setNotice(""); }} onFrom={collectionPeriod.setFrom} onTo={collectionPeriod.setTo} dayLabel="Collection report date" day={reportDate} onDay={setReportDate} />
+      {kindField}
+      <Field label="Customer"><input placeholder="Filter by customer name" value={customer} onChange={e => setCustomer(e.target.value)} /></Field>
+    </div>
+    {collectionRangeError && <p className="red small">{collectionRangeError}</p>}
+    {singleDay ? <div className="grid metrics">
+      <Metric label="Accounts in report" value={collectionAccounts.length} color="blue" />
+      <Metric label="Expected collection" value={money(collectionAccounts.reduce((sum, loan) => sum + (loan.kind === "daily" ? loan.dailyCollection : Math.round(monthlyBalance(loan, reportDate) * annualRate(loan, reportDate) / 100)), 0))} color="gold" />
+      <Metric label="Collected on selected date" value={money(collectionAccounts.reduce((sum, loan) => sum + (loan.transactions || []).filter(t => t.date === reportDate).reduce((value, t) => value + paymentValue(loan, t), 0), 0))} color="green" />
+      <Metric label="Outstanding" value={money(collectionAccounts.reduce((sum, loan) => sum + loanBalance(loan), 0))} color="red" />
+    </div> : rangeSummary && <div className="grid metrics">
+      <Metric label="Accounts in report" value={collectionAccounts.length} color="blue" />
+      <Metric label="Expected in period" value={money(rangeSummary.expected)} color="gold" />
+      <Metric label="Collected in period" value={money(rangeSummary.collected)} color="green" />
+      <Metric label="Outstanding at period end" value={money(rangeSummary.outstanding)} color="red" />
+    </div>}
+    {messages}
+    <div className="row spacer"><span className="small">{singleDay
+      ? "The download includes active customers and anyone who paid on this date, with expected and actual collection, notes, and Collected By."
+      : `Covers ${periodText(collectionPeriod)}: customer summary, day-wise totals, and every payment with mode, Collected By and notes.`}</span><Button className="primary" disabled={Boolean(collectionRangeError)} onClick={downloadCollections}>Download collection report</Button></div>
+  </>;
+  const profitTab = <>
+    <p className="copy spacer">{allTime
+      ? "Financial position based on the saved Daily and Monthly finance transactions. Outstanding amounts are receivables, not losses."
+      : `Profit and loss for ${periodText(profitPeriod)}: money paid out to accounts opened in the period, collections and profit earned in it, and the balance owed at its end. Outstanding amounts are receivables, not losses.`}</p>
+    <div className="form spacer">
+      <PeriodFields allTime period={profitPeriod.period} from={profitPeriod.from} to={profitPeriod.to} onPeriod={next => { profitPeriod.setPeriod(next); setError(""); setNotice(""); }} onFrom={profitPeriod.setFrom} onTo={profitPeriod.setTo} />
+      {kindField}
+      <Field label="Account status"><Select value={status} onChange={e => setStatus(e.target.value)}><option value="all">All statuses</option><option value="active">Active</option><option value="closed">Closed</option><option value="bankrupt">Bankrupt</option></Select></Field>
+      <Field label="Customer"><input placeholder="Filter by customer name" value={customer} onChange={e => setCustomer(e.target.value)} /></Field>
+    </div>
+    {profitRangeError && <p className="red small">{profitRangeError}</p>}
+    <div className="grid metrics">
+      <Metric label={allTime ? "Paid to customers" : "Paid to customers in period"} value={money(sumOf(profitRows, "paidOut"))} color="gold" />
+      <Metric label={allTime ? "Total collected" : "Collected in period"} value={money(sumOf(profitRows, "collected"))} color="green" />
+      <Metric label={allTime ? "Outstanding / receivable" : "Outstanding at period end"} value={money(sumOf(profitRows, "outstanding"))} color="red" />
+      <Metric label={allTime ? "Realized profit" : "Profit earned in period"} value={money(sumOf(profitRows, "profit"))} color="green" />
+      <Metric label={allTime ? "Loss / bankrupt" : "Loss / bankrupt in period"} value={money(sumOf(profitRows, "loss"))} color="red" />
+      <Metric label="Net profit / loss" value={money(profitNet)} color={profitNet < 0 ? "red" : "green"} />
+    </div>
+    <div className="grid two spacer">{[["Daily finance", dailyRows], ["Monthly finance", monthlyRows]].map(([label, rows]) => <div className="card" key={label}><strong>{label}</strong><p className="small">Paid to customers: {money(sumOf(rows, "paidOut"))} · Collected: {money(sumOf(rows, "collected"))}</p><p className="small">Profit: {money(sumOf(rows, "profit"))} · Loss: {money(sumOf(rows, "loss"))} · Outstanding: {money(sumOf(rows, "outstanding"))}</p></div>)}</div>
+    {messages}
+    <div className="row spacer"><span className="small">{allTime ? `The download includes the selected filters, totals, and every account shown below. Generated on ${today()}.` : `The download covers ${periodText(profitPeriod)} with the selected filters, totals, and every account shown below.`}</span><Button className="primary" disabled={Boolean(profitRangeError)} onClick={downloadProfit}>Download Profit &amp; Loss report</Button></div>
+    <div className="table spacer"><table><thead><tr><th>Customer</th><th>Finance type</th><th>Status</th><th>{allTime ? "Paid to customers" : "Paid out in period"}</th><th>{allTime ? "Total collected" : "Collected in period"}</th><th>{allTime ? "Outstanding" : "Outstanding at end"}</th><th>{allTime ? "Realized profit" : "Profit earned"}</th><th>Loss</th><th>Net profit / loss</th></tr></thead><tbody>{profitRows.length ? profitRows.map(row => <tr key={row.loan.id}><td>{row.loan.customerName}</td><td>{financeKindLabel(row.loan.kind)}</td><td>{accountStatusLabel(loanStatus(row.loan))}</td><td>{money(row.paidOut)}</td><td>{money(row.collected)}</td><td>{money(row.outstanding)}</td><td>{money(row.profit)}</td><td>{money(row.loss)}</td><td>{money(row.profit - row.loss)}</td></tr>) : <tr><td colSpan="9">No accounts match these filters.</td></tr>}</tbody></table></div>
+  </>;
+  const body = <><div className="row table-head"><h2 className="title">{title}</h2><SegmentedControl label="Report" options={[{ id: "collections", label: lockedKind === "monthly" ? "Collection report" : lockedKind === "daily" ? "Daily collection report" : "Collection Reports" }, { id: "profit", label: lockedKind === "monthly" ? "Monthly P&L" : lockedKind === "daily" ? "Daily P&L" : "Profit & Loss Report" }, ...(showChit ? [{ id: "chit", label: "Chit Fund" }] : [])]} value={tab} onChange={next => { setTab(next); setError(""); setNotice(""); }} /></div>{tab === "collections" ? collectionsTab : tab === "profit" ? profitTab : showChit ? <ChitFundMonthReport token={token} /> : null}</>;
   return embedded ? <div className="module-reports">{body}</div> : <Modal close={close}>{body}</Modal>;
 }
 export function CustomerReportDownload({ loan, onResetPin }) {

@@ -2,6 +2,7 @@ import { financeKindLabel } from "../model/collectionStaff";
 import { annualRate, loanBalance, loanPaid, loanStatus, monthlyBalance } from "../model/loanState.js";
 import { paymentModeLabel, paymentValue } from "../model/paymentFormat.js";
 import { investedAmount, realizedLoss, realizedProfit } from "../model/pnl.js";
+import { buildCollectionPeriodCsvRows, buildProfitLossPeriodCsvRows, periodError, profitLossPeriodRow } from "../model/reportPeriod.js";
 import { accountStatusLabel, buildProfitLossCsvRows } from "../model/reports.js";
 
 export const csvCell = value => {
@@ -45,6 +46,24 @@ export const downloadProfitLossReport = (loans, { kind, status, customer, genera
     loss: realizedLoss(loan),
   }));
   downloadCsv(`fintrack-profit-loss-${generatedOn}.csv`, buildProfitLossCsvRows(rows, { kind, status, customer, generatedOn }));
+};
+export const downloadCollectionPeriodReport = (loans, { from, to, kind, customer }) => {
+  const invalid = periodError(from, to);
+  if (invalid) throw new Error(invalid);
+  if (!loans.length) throw new Error("No customers match these filters.");
+  downloadCsv(`fintrack-collection-report-${from}-to-${to}.csv`, buildCollectionPeriodCsvRows(loans, { from, to, kind, customer, financeKindLabel }));
+};
+export const downloadProfitLossPeriodReport = (loans, { from, to, kind, status, customer, generatedOn }) => {
+  const invalid = periodError(from, to);
+  if (invalid) throw new Error(invalid);
+  if (!loans.length) throw new Error("No accounts match these filters for this period.");
+  const rows = loans.map(loan => ({
+    customerName: loan.customerName,
+    kindLabel: financeKindLabel(loan.kind),
+    statusLabel: accountStatusLabel(loanStatus(loan)),
+    ...profitLossPeriodRow(loan, from, to),
+  }));
+  downloadCsv(`fintrack-profit-loss-${from}-to-${to}.csv`, buildProfitLossPeriodCsvRows(rows, { from, to, kind, status, customer, generatedOn }));
 };
 export const downloadCustomerReport = loan => {
   const monthly = loan.kind === "monthly";
