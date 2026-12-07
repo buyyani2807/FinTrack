@@ -10,3 +10,12 @@ import { supabase } from "../../lib/supabase.js";
 export async function loadAdminSignupStats(token) {
   return supabase.rpc("admin_signup_stats", {}, token);
 }
+
+/**
+ * One row per workspace (name, owner email, last sign-in, records created) for
+ * following pilots. Same server-side operator check; needs
+ * supabase/159_admin_pilot_activity.sql.
+ */
+export async function loadAdminPilotActivity(token) {
+  return supabase.rpc("admin_pilot_activity", {}, token);
+}

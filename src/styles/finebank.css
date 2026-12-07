@@ -2588,3 +2588,18 @@ html[data-theme="dark"] .ft-trial-banner.is-urgent { background: #3a2222; color:
   html .financier-nav .nav-profile-btn { color: var(--ft-sidebar-text) !important; }
   html .financier-nav .nav-profile-btn:hover, html .financier-nav .nav-profile-btn.active { background: var(--ft-sidebar-hover) !important; }
 }
+.admin-pilots-note { color: var(--muted, #667085); }
+.admin-pilots-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
+.admin-pilots-filters button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--border, #e4e7ec); border-radius: 999px; background: transparent; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.admin-pilots-filters button.active { border-color: #1d6b6b; background: rgba(29, 107, 107, 0.08); }
+.admin-pilots-filters input { margin-left: auto; min-width: 220px; padding: 6px 10px; border: 1px solid var(--border, #e4e7ec); border-radius: 8px; font: inherit; }
+.admin-pilots-table-wrap { overflow-x: auto; }
+.admin-pilots-table { font-size: 0.88rem; white-space: nowrap; }
+.admin-pilots-sub { color: var(--muted, #667085); font-size: 0.78rem; }
+.admin-pilots-zero { color: var(--muted, #98a2b3); }
+.admin-pilots-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: #98a2b3; }
+.admin-pilots-dot.active { background: #16a34a; }
+.admin-pilots-dot.browsing { background: #2563eb; }
+.admin-pilots-dot.quiet { background: #d97706; }
+.admin-pilots-dot.inactive { background: #dc2626; }
+.admin-pilots-dot.not_started { background: #98a2b3; }
