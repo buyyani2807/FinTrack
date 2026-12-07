@@ -6,6 +6,7 @@ import { defaultConfirmationSettings } from "./io/transactionConfirmations.js";
 import { loadOrganizationSettings, saveOrganizationSettings } from "../../lib/financeRepository.js";
 import { LabeledField as Field } from "../../components/ui.jsx";
 import { FinancePartnersPanel } from "../finance/components/FinancePartnersPanel.jsx";
+import { BranchesPanel } from "../finance/components/BranchesPanel.jsx";
 import { WorkspaceBackupPanel } from "../workspace/backup/WorkspaceBackupPanel.jsx";
 import { readLogoFile } from "../../lib/logoUpload.js";
 
@@ -19,6 +20,7 @@ const defaultReminderSettings = () => ({
 const SETTINGS_TABS = [
   { id: "company", label: "Company & receipts" },
   { id: "partners", label: "View-only partners" },
+  { id: "branches", label: "Branches" },
   { id: "backup", label: "Backup & restore" },
   { id: "whatsapp", label: "WhatsApp messages" },
   { id: "reminders", label: "Reminders" },
@@ -190,13 +192,14 @@ export function ReceiptSettingsPage({ token, close, onSettingsSaved, tab: routeT
   };
 
   return <main className="shell settings-page">
-    <div className="toolbar"><div><h1 className="title">Settings</h1><p className="copy">Company branding, receipts, WhatsApp, reminders, view-only partners, and workspace backup.</p></div></div>
+    <div className="toolbar"><div><h1 className="title">Settings</h1><p className="copy">Company branding, receipts, WhatsApp, reminders, view-only partners, branches, and workspace backup.</p></div></div>
     <TabScroller><nav className="module-section-nav" aria-label="Settings sections">
       {SETTINGS_TABS.map(item => <button key={item.id} type="button" className={`module-section-tab ${tab === item.id ? "active" : ""}`} aria-current={tab === item.id ? "page" : undefined} onClick={() => setTab(item.id)}>{item.label}</button>)}
     </nav></TabScroller>
     {tab === "partners" ? <FinancePartnersPanel token={token} visibleModules={partnerModules} /> : null}
     {tab === "backup" ? <WorkspaceBackupPanel token={token} /> : null}
-    {tab !== "partners" && tab !== "backup" ? <form onSubmit={submit} className="settings-form">
+    {tab === "branches" ? <BranchesPanel token={token} /> : null}
+    {tab !== "partners" && tab !== "backup" && tab !== "branches" ? <form onSubmit={submit} className="settings-form">
       {tab === "company" && <div className="settings-company">
         <div className="settings-company-main">
           <section className="card settings-section">

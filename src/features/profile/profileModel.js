@@ -4,6 +4,7 @@ export const initialsOf = name => String(name || "").trim().split(/\s+/).slice(0
 export function roleLabel(role) {
   if (role === "owner") return "Owner";
   if (role === "finance_partner") return "View-only partner";
+  if (role === "branch_manager") return "Branch manager";
   if (role === "accounts") return "Accounts team";
   if (role === "staff") return "Collection agent";
   return "Member";

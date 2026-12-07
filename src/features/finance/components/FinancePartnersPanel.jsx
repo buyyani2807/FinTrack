@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, Field, Modal } from "../../../components/ui.jsx";
-import { createFinancePartner, listFinancePartners, updateFinancePartner } from "../../../lib/financeRepository.js";
+import { createFinancePartner, listFinancePartners, loadFinanceBranches, setMemberBranch, updateFinancePartner } from "../../../lib/financeRepository.js";
+import { MemberBranchSelect } from "./BranchesPanel.jsx";
 
 export function FinancePartnersPanel({ token, visibleModules = [] }) {
   const [members, setMembers] = useState([]);
@@ -9,6 +10,8 @@ export function FinancePartnersPanel({ token, visibleModules = [] }) {
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState({ fullName: "", email: "" });
   const [created, setCreated] = useState(null);
+  // Branches (migration 160): a partner can be limited to one branch's Daily / Monthly Finance.
+  const [branches, setBranches] = useState([]);
   const moduleList = visibleModules.length
     ? visibleModules.join(", ")
     : "whatever modules this workspace has unlocked";
@@ -17,7 +20,9 @@ export function FinancePartnersPanel({ token, visibleModules = [] }) {
     setLoading(true);
     setError("");
     try {
-      setMembers(await listFinancePartners(token));
+      const [people, branchRows] = await Promise.all([listFinancePartners(token), loadFinanceBranches(token).catch(() => [])]);
+      setMembers(people);
+      setBranches(branchRows);
     } catch (err) {
       setError(err.message || "Could not load partners.");
       setMembers([]);
@@ -47,6 +52,19 @@ export function FinancePartnersPanel({ token, visibleModules = [] }) {
     }
   };
 
+  const changeBranch = async (member, branchId) => {
+    setBusy(true);
+    setError("");
+    try {
+      await setMemberBranch(token, member.userId, branchId);
+      await refresh();
+    } catch (err) {
+      setError(err.message || "Could not change the partner's branch.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const setActive = async (member, active) => {
     setBusy(true);
     setError("");
@@ -66,7 +84,7 @@ export function FinancePartnersPanel({ token, visibleModules = [] }) {
         <div>
           <h2>View-only partners</h2>
           <p>
-            Sleeping partners sign in with Owner sign-in. They can view every module unlocked in this workspace, and cannot record payments, post vouchers, or change settings.
+            Sleeping partners sign in with Owner sign-in. They can view every module unlocked in this workspace, and cannot record payments, post vouchers, or change settings. A partner limited to one branch sees only that branch's Daily and Monthly Finance.
           </p>
         </div>
       </header>
@@ -88,12 +106,13 @@ export function FinancePartnersPanel({ token, visibleModules = [] }) {
       {members.length ? (
         <div className="table spacer">
           <table>
-            <thead><tr><th>Name</th><th>Email</th><th>Access</th><th></th></tr></thead>
+            <thead><tr><th>Name</th><th>Email</th>{branches.length > 1 && <th>Branch</th>}<th>Access</th><th></th></tr></thead>
             <tbody>
               {members.map(member => (
                 <tr key={member.userId}>
                   <td>{member.fullName || "—"}</td>
                   <td>{member.email || "—"}</td>
+                  {branches.length > 1 && <td><MemberBranchSelect branches={branches} value={member.branchId} disabled={busy} label={`Branch for ${member.fullName}`} onChange={branchId => changeBranch(member, branchId)} /></td>}
                   <td>{member.active ? "View only · active" : "Disabled"}</td>
                   <td>
                     <Button disabled={busy} onClick={() => setActive(member, !member.active)}>

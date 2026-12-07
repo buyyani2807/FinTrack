@@ -49,12 +49,21 @@ export function WorkspaceLayout() {
   // Owner gets full chrome. Finance partners inherit every unlocked module, view-only. Accounts-team gets Accounts only.
   const access = showOwnerChrome
     ? moduleAccess
-    : moduleAccess.isFinancePartner
+    : moduleAccess.isFinancePartner || moduleAccess.isBranchManager
       ? {
         ...moduleAccess,
         isOwner: false,
-        canWriteFinance: false,
+        // Branch managers write (inside their branch); partners only read.
+        canWriteFinance: Boolean(moduleAccess.isBranchManager),
         locked: { ...moduleAccess.locked, daily: false, monthly: false, chit: false, cashbook: false, accounts: false, counter: false },
+        ...(moduleAccess.branchLimited ? {
+          chit: false,
+          cashbook: false,
+          accounts: false,
+          showChit: false,
+          showCashbook: false,
+          showAccounts: false,
+        } : {}),
       }
       : moduleAccess.isAccountsUser
         ? {

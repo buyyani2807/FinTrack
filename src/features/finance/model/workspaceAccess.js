@@ -1,13 +1,15 @@
 export function workspaceAccess(workspace) {
   const role = workspace?.role;
   return {
-    roleKnown: role === "owner" || role === "staff" || role === "accounts" || role === "finance_partner",
+    roleKnown: role === "owner" || role === "staff" || role === "accounts" || role === "finance_partner" || role === "branch_manager",
     isOwner: role === "owner",
     isStaff: role === "staff",
     isAccountsUser: role === "accounts",
     isFinancePartner: role === "finance_partner",
-    canViewOwnerFinance: role === "owner" || role === "finance_partner",
-    canWriteFinance: role === "owner",
+    // Branch manager (migration 160): owner-like Daily / Monthly Finance for one branch.
+    isBranchManager: role === "branch_manager",
+    canViewOwnerFinance: role === "owner" || role === "finance_partner" || role === "branch_manager",
+    canWriteFinance: role === "owner" || role === "branch_manager",
   };
 }
 
@@ -20,7 +22,7 @@ export function sessionUserRole(workspaceRole) {
 export function financeRolesAligned(userRole, workspaceRole) {
   if (userRole === "agent") return workspaceRole === "staff";
   if (userRole === "financier") {
-    return workspaceRole === "owner" || workspaceRole === "accounts" || workspaceRole === "finance_partner";
+    return workspaceRole === "owner" || workspaceRole === "accounts" || workspaceRole === "finance_partner" || workspaceRole === "branch_manager";
   }
   return true;
 }
@@ -33,11 +35,12 @@ export function ownerChromeAllowed(userRole, workspaceRole) {
 export function workspaceChromeAllowed(userRole, workspaceRole) {
   return ownerChromeAllowed(userRole, workspaceRole)
     || (userRole === "financier" && workspaceRole === "accounts")
-    || (userRole === "financier" && workspaceRole === "finance_partner");
+    || (userRole === "financier" && (workspaceRole === "finance_partner" || workspaceRole === "branch_manager"));
 }
 
+/** The limited finance chrome (Daily / Monthly only): view-only partners and branch managers. */
 export function financePartnerChromeAllowed(userRole, workspaceRole) {
-  return userRole === "financier" && workspaceRole === "finance_partner";
+  return userRole === "financier" && (workspaceRole === "finance_partner" || workspaceRole === "branch_manager");
 }
 
 export function collectionDetailVisibility(canViewOwnerFinance) {
@@ -52,7 +55,8 @@ export function workspaceSessionAllowed(workspace) {
   return workspace.role === "owner"
     || workspace.role === "staff"
     || workspace.role === "accounts"
-    || workspace.role === "finance_partner";
+    || workspace.role === "finance_partner"
+    || workspace.role === "branch_manager";
 }
 
 /** Daily/Monthly loan books. Skip for Accounts-team and route-collection staff. */
@@ -60,5 +64,5 @@ export function sessionNeedsFinanceBooks(workspace) {
   const role = workspace?.role;
   if (role === "accounts") return false;
   if (role === "staff" && workspace?.collectionScope === "accounts") return false;
-  return role === "owner" || role === "staff" || role === "finance_partner";
+  return role === "owner" || role === "staff" || role === "finance_partner" || role === "branch_manager";
 }

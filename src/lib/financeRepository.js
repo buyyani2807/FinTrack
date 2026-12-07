@@ -107,12 +107,22 @@ export async function loadWorkspace(token) {
   const rows = await loadProfileOrganization(token, "id,full_name,role,is_active");
   const profile = rows[0];
   const organization = Array.isArray(profile?.organizations) ? profile.organizations[0] : profile?.organizations;
-  if (profile?.role !== "owner" && profile?.role !== "staff" && profile?.role !== "accounts" && profile?.role !== "finance_partner") {
+  if (profile?.role !== "owner" && profile?.role !== "staff" && profile?.role !== "accounts" && profile?.role !== "finance_partner" && profile?.role !== "branch_manager") {
     throw new Error("Could not load workspace role.");
   }
   let businessName = organization?.name || "My Finance Business";
   let collectionScope = "";
   let accountsCompanyId = "";
+  // Branch a login is limited to (migration 160): branch managers, and agents / partners the owner limited.
+  let financeBranchId = "";
+  if (profile.role === "branch_manager" || profile.role === "finance_partner" || profile.role === "staff") {
+    try {
+      const [self] = await supabase.query(`/rest/v1/profiles?id=eq.${profile.id}&select=finance_branch_id&limit=1`, token);
+      financeBranchId = self?.finance_branch_id || "";
+    } catch {
+      // Before migration 160 there are no branches.
+    }
+  }
   if (profile.role === "staff") {
     try {
       const [self] = await supabase.query(`/rest/v1/profiles?id=eq.${profile.id}&select=collection_scope,accounts_company_id&limit=1`, token);
@@ -133,6 +143,7 @@ export async function loadWorkspace(token) {
     businessName,
     collectionScope,
     accountsCompanyId,
+    financeBranchId,
     fullName: profile?.full_name || "",
     role: profile.role,
     active: profile?.is_active !== false,
@@ -436,6 +447,7 @@ export async function loadFinanceAccounts(token) {
     id: account.id,
     customerId: account.customer_id,
     customerName: account.customers.full_name,
+    branchId: account.customers.branch_id || "",
     phone: account.customers.phone,
     address: account.customers.address || "",
     kind: account.kind,
@@ -475,6 +487,8 @@ export async function createFinanceAccount(token, loan) {
     payout_mode: loan.disbursementMode || "cash",
     payout_cash_amount: loan.disbursementCashAmount ?? 0,
     payout_upi_amount: loan.disbursementUpiAmount ?? 0,
+    // Only sent when chosen, so databases before migration 160 keep working.
+    ...(loan.branchId ? { account_branch_id: loan.branchId } : {}),
   }, token);
 }
 
@@ -532,8 +546,8 @@ export const loadManagedAgents = async token => {
   if (!response.ok) throw new Error(body.error || "Could not load collection agents");
   return body;
 };
-export const listFinancePartners = async token => {
-  const response = await fetch("/api/finance/partners", { headers: { Authorization: `Bearer ${token}` } });
+export const listFinancePartners = async (token, role = "finance_partner") => {
+  const response = await fetch(`/api/finance/partners${role === "branch_manager" ? "?role=branch_manager" : ""}`, { headers: { Authorization: `Bearer ${token}` } });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.error || "Could not load finance partners");
   return body.members || [];
@@ -792,3 +806,71 @@ export const chitCustomerSelectMembership = (sessionToken, enrollmentId) => supa
 export const chitCustomerPlaceLiveBid = (sessionToken, bidAmount, clientNonce) => supabase.rpc("chit_customer_place_live_bid", {
   input_session_token: sessionToken, input_bid_amount: Number(bidAmount), input_client_nonce: clientNonce,
 });
+
+// ---- Branches (migration 160) -------------------------------------------------------------------
+
+const mapBranch = row => ({
+  id: row.id,
+  name: row.name || "",
+  code: row.code || "",
+  address: row.address || "",
+  phone: row.phone || "",
+  active: row.is_active !== false,
+  isMain: Boolean(row.is_main),
+});
+
+/** Branches of this business, Main branch first. [] before migration 160. */
+export async function loadFinanceBranches(token) {
+  try {
+    const rows = await supabase.query("/rest/v1/finance_branches?select=id,name,code,address,phone,is_active,is_main&order=is_main.desc,name.asc", token);
+    return (rows || []).map(mapBranch);
+  } catch (error) {
+    if (isMissingSchemaError(error)) return [];
+    throw error;
+  }
+}
+
+const branchMigrationError = error => (isMissingSchemaError(error)
+  ? new Error("Branches need database migration 160_finance_branches.sql. Apply it in the Supabase SQL editor, then try again.")
+  : error);
+
+export async function saveFinanceBranch(token, branch) {
+  try {
+    return await supabase.rpc("finance_save_branch", {
+      input_id: branch.id || null,
+      input_name: branch.name,
+      input_code: branch.code || null,
+      input_address: branch.address || null,
+      input_phone: branch.phone || null,
+      input_active: branch.active !== false,
+    }, token);
+  } catch (error) {
+    throw branchMigrationError(error);
+  }
+}
+
+export async function moveCustomerBranch(token, customerId, branchId, note = "") {
+  try {
+    return await supabase.rpc("finance_move_customer_branch", { input_customer_id: customerId, input_branch_id: branchId, input_note: note || null }, token);
+  } catch (error) {
+    throw branchMigrationError(error);
+  }
+}
+
+/** Limit a login (branch manager, collection agent, finance partner) to a branch; "" = all branches. */
+export async function setMemberBranch(token, userId, branchId) {
+  try {
+    return await supabase.rpc("finance_set_member_branch", { input_user_id: userId, input_branch_id: branchId || null }, token);
+  } catch (error) {
+    throw branchMigrationError(error);
+  }
+}
+
+export async function loadCustomerBranchMoves(token, customerId) {
+  try {
+    return (await supabase.query(`/rest/v1/finance_customer_branch_moves?customer_id=eq.${customerId}&select=id,from_branch_id,to_branch_id,note,moved_at&order=moved_at.desc`, token)) || [];
+  } catch (error) {
+    if (isMissingSchemaError(error)) return [];
+    throw error;
+  }
+}

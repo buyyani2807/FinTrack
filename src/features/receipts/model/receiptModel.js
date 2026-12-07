@@ -62,9 +62,11 @@ export function buildFinanceReceipt({ loan, transaction, settings = {}, workspac
     paymentTime: transaction.createdAt
       ? new Date(transaction.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })
       : new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }),
-    companyName: settings.companyName || "MyFinTracker",
-    companyAddress: settings.companyAddress || "",
-    companyPhone: settings.companyPhone || "",
+    // Branches (migration 160): "Business · Branch", with the branch's own address and phone.
+    companyName: loan.branchInfo?.name ? `${settings.companyName || "MyFinTracker"} · ${loan.branchInfo.name}` : (settings.companyName || "MyFinTracker"),
+    companyAddress: loan.branchInfo?.address || settings.companyAddress || "",
+    companyPhone: loan.branchInfo?.phone || settings.companyPhone || "",
+    branchName: loan.branchInfo?.name || "",
     companyEmail: settings.companyEmail || "",
     companyLogoUrl: settings.companyLogoUrl || "",
     receiptFooter: settings.receiptFooter || "Thank you for your payment.",

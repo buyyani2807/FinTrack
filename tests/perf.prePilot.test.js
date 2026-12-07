@@ -44,7 +44,8 @@ test("only calls that start together share an upcoming-chit request", () => {
 test("the dashboard waits for the active-scheme list before loading chit reminders", () => {
   const dash = read("src/features/finance/FinancierDashboard.jsx");
   assert.match(dash, /if \(!activeChitSchemesLoaded\) return undefined;/);
-  assert.match(dash, /\[canWrite, authToken, activeChitSchemes, activeChitSchemesLoaded, dashboardExtrasReady\]/);
+  // Chit reminders are owner-only (branch managers write Daily / Monthly but have no chits).
+  assert.match(dash, /\[role, authToken, activeChitSchemes, activeChitSchemesLoaded, dashboardExtrasReady\]/);
   const layout = read("src/features/workspace/WorkspaceLayout.jsx");
   assert.match(layout, /setChitSchemesLoaded\(true\)/);
   assert.match(layout, /chitSchemes, chitSchemesLoaded, setChitSchemes/);

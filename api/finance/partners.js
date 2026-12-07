@@ -1,5 +1,7 @@
 /* global process */
 // Owner creates a sleeping partner (finance_partner) login: Owner sign-in, view-only on every unlocked workspace module.
+// With ?role=branch_manager (body role: "branch_manager") it manages branch manager logins instead
+// (migration 160): owner-like Daily / Monthly Finance limited to one branch.
 import { temporaryAuthPassword } from "../_lib/agentPortal.js";
 
 const readEnv = (...keys) => {
@@ -71,14 +73,17 @@ export default async function handler(req, res) {
   try {
     const profile = await callerProfile(accessToken);
     if (!profile || profile.role !== "owner" || profile.is_active === false) {
-      return json(res, 403, { error: "Only the business owner can manage finance partners." });
+      return json(res, 403, { error: "Only the business owner can manage partner and branch manager logins." });
     }
     const orgId = profile.organization_id;
     if (!isUuid(orgId)) return json(res, 400, { error: "Organization not found." });
+    const requestedRole = String(req.query?.role || req.body?.role || "") === "branch_manager" ? "branch_manager" : "finance_partner";
+    const isManager = requestedRole === "branch_manager";
+    const kindLabel = isManager ? "branch manager" : "finance partner";
 
     if (req.method === "GET") {
       const profilesRes = await fetch(
-        `${supabaseUrl}/rest/v1/profiles?organization_id=eq.${orgId}&role=eq.finance_partner&select=id,full_name,email,is_active,created_at&order=created_at.desc`,
+        `${supabaseUrl}/rest/v1/profiles?organization_id=eq.${orgId}&role=eq.${requestedRole}&select=*&order=created_at.desc`,
         { headers: serviceHeaders() },
       );
       const profiles = await profilesRes.json().catch(() => []);
@@ -95,6 +100,7 @@ export default async function handler(req, res) {
         email: row.email || "",
         active: row.is_active !== false,
         createdAt: row.created_at,
+        branchId: row.finance_branch_id || "",
       }));
       return json(res, 200, { members });
     }
@@ -103,12 +109,12 @@ export default async function handler(req, res) {
       const { userId, active } = req.body || {};
       if (!isUuid(userId)) return json(res, 400, { error: "Choose a partner to update." });
       const targetRes = await fetch(
-        `${supabaseUrl}/rest/v1/profiles?id=eq.${userId}&organization_id=eq.${orgId}&role=eq.finance_partner&select=id&limit=1`,
+        `${supabaseUrl}/rest/v1/profiles?id=eq.${userId}&organization_id=eq.${orgId}&role=eq.${requestedRole}&select=id&limit=1`,
         { headers: serviceHeaders() },
       );
       const targets = await targetRes.json().catch(() => []);
       if (!targetRes.ok || !Array.isArray(targets) || !targets.length) {
-        return json(res, 404, { error: "That finance partner was not found in your business." });
+        return json(res, 404, { error: `That ${kindLabel} was not found in your business.` });
       }
       if (typeof active !== "boolean") return json(res, 400, { error: "Choose whether the partner stays active." });
       const patched = await fetch(`${supabaseUrl}/rest/v1/profiles?id=eq.${userId}`, {
@@ -122,11 +128,23 @@ export default async function handler(req, res) {
 
     if (req.method !== "POST") return json(res, 405, { error: "Method not allowed" });
 
-    const { fullName, email } = req.body || {};
+    const { fullName, email, branchId } = req.body || {};
     const emailAddress = contactEmail(email);
     const name = String(fullName || "").trim();
-    if (!name) return json(res, 400, { error: "Enter the partner’s name." });
+    if (!name) return json(res, 400, { error: isManager ? "Enter the manager’s name." : "Enter the partner’s name." });
     if (!emailAddress) return json(res, 400, { error: "Enter a valid email address." });
+    if (isManager) {
+      if (!isUuid(branchId)) return json(res, 400, { error: "Choose the branch this manager runs." });
+      const branchRes = await fetch(
+        `${supabaseUrl}/rest/v1/finance_branches?id=eq.${branchId}&organization_id=eq.${orgId}&is_active=eq.true&select=id&limit=1`,
+        { headers: serviceHeaders() },
+      );
+      const branches = await branchRes.json().catch(() => []);
+      if (!branchRes.ok) {
+        return json(res, 500, { error: "Run migration 160_finance_branches.sql in the Supabase SQL editor, then try again." });
+      }
+      if (!Array.isArray(branches) || !branches.length) return json(res, 400, { error: "That branch was not found or is switched off." });
+    }
 
     const existingLookup = await fetch(`${supabaseUrl}/rest/v1/rpc/acc_admin_find_auth_user_id`, {
       method: "POST",
@@ -153,16 +171,19 @@ export default async function handler(req, res) {
         return json(res, 400, { error: "That email is already the owner of this business." });
       }
       if (row && row.organization_id === orgId && row.role === "staff") {
-        return json(res, 400, { error: "That email is already a collection agent. Use a different email for the partner." });
+        return json(res, 400, { error: "That email is already a collection agent. Use a different email for this login." });
       }
       if (row && row.organization_id === orgId && row.role === "accounts") {
-        return json(res, 400, { error: "That email is already an Accounts login. Use a different email for the partner." });
+        return json(res, 400, { error: "That email is already an Accounts login. Use a different email for this login." });
       }
-      if (row && row.organization_id === orgId && row.role === "finance_partner") {
+      if (row && row.organization_id === orgId && row.role !== requestedRole && (row.role === "finance_partner" || row.role === "branch_manager")) {
+        return json(res, 400, { error: `That email is already a ${row.role === "branch_manager" ? "branch manager" : "view-only partner"} login. Use a different email.` });
+      }
+      if (row && row.organization_id === orgId && row.role === requestedRole) {
         await fetch(`${supabaseUrl}/rest/v1/profiles?id=eq.${existingUserId}`, {
           method: "PATCH",
           headers: { ...serviceHeaders(), Prefer: "return=minimal" },
-          body: JSON.stringify({ full_name: name, email: emailAddress, is_active: true }),
+          body: JSON.stringify({ full_name: name, email: emailAddress, is_active: true, ...(isManager ? { finance_branch_id: branchId } : {}) }),
         });
         return json(res, 200, {
           status: "updated",
@@ -170,7 +191,7 @@ export default async function handler(req, res) {
           email: emailAddress,
           fullName: name,
           temporaryPassword: null,
-          message: "This partner already had a login. Their details were updated. Ask them to sign in with their existing password, or use Forgot password.",
+          message: `This ${kindLabel} already had a login. Their details were updated. Ask them to sign in with their existing password, or use Forgot password.`,
         });
       }
       return json(res, 409, { error: "That email is already registered on MyFinTracker. Use a different email." });
@@ -184,7 +205,7 @@ export default async function handler(req, res) {
         email: emailAddress,
         password,
         email_confirm: true,
-        user_metadata: { full_name: name, finance_partner: true },
+        user_metadata: { full_name: name, ...(isManager ? { branch_manager: true } : { finance_partner: true }) },
       }),
     });
     const newUser = await created.json().catch(() => ({}));
@@ -202,15 +223,18 @@ export default async function handler(req, res) {
         organization_id: orgId,
         full_name: name,
         email: emailAddress,
-        role: "finance_partner",
+        role: requestedRole,
         is_active: true,
+        ...(isManager ? { finance_branch_id: branchId } : {}),
       }),
     });
     if (!saved.ok) {
       await deleteAuthUser(userId);
       const detail = await saved.text();
-      if (/profiles_role_check|finance_partner|role/i.test(detail)) {
-        return json(res, 500, { error: "Run migration 123_finance_partner_readonly.sql in the Supabase SQL editor, then try again." });
+      if (/profiles_role_check|finance_partner|finance_branch_id|role/i.test(detail)) {
+        return json(res, 500, { error: isManager
+          ? "Run migration 160_finance_branches.sql in the Supabase SQL editor, then try again."
+          : "Run migration 123_finance_partner_readonly.sql in the Supabase SQL editor, then try again." });
       }
       return json(res, 500, { error: "Login was created but the profile could not be saved." });
     }
@@ -221,7 +245,9 @@ export default async function handler(req, res) {
       email: emailAddress,
       fullName: name,
       temporaryPassword: password,
-      message: "Share the email and temporary password with your partner. They use Owner sign-in and can view every module unlocked in this workspace, in view-only mode.",
+      message: isManager
+        ? "Share the email and temporary password with the manager. They use Owner sign-in and run Daily and Monthly Finance for their branch only."
+        : "Share the email and temporary password with your partner. They use Owner sign-in and can view every module unlocked in this workspace, in view-only mode.",
     });
   } catch (error) {
     return json(res, 500, { error: error.message || "Could not manage finance partners." });

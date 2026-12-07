@@ -2603,3 +2603,15 @@ html[data-theme="dark"] .ft-trial-banner.is-urgent { background: #3a2222; color:
 .admin-pilots-dot.quiet { background: #d97706; }
 .admin-pilots-dot.inactive { background: #dc2626; }
 .admin-pilots-dot.not_started { background: #98a2b3; }
+
+/* Daily / Monthly Finance branches (migration 160) */
+.finance-branch-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 8px;
+  min-width: 220px;
+}
+.finance-branch-switcher > span { white-space: nowrap; }
+.finance-branch-label { margin: 4px 0 8px; }
+.finance-branch-comparison .finance-branch-total td { border-top: 2px solid var(--line, #d9e2e1); }

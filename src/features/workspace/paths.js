@@ -58,7 +58,11 @@ export function workspaceModuleAccess(orgSettings = {}, workspace = {}, moduleSt
   const isOwner = workspace?.role === "owner";
   const isAccountsUser = workspace?.role === "accounts";
   const isFinancePartner = workspace?.role === "finance_partner";
-  const canViewOwnerFinance = isOwner || isFinancePartner;
+  const isBranchManager = workspace?.role === "branch_manager";
+  // Limited to one branch (migration 160): branch managers, and partners the owner limited.
+  // They get Daily / Monthly only; cashbook, chits and Accounts are business-wide.
+  const branchLimited = isBranchManager || (isFinancePartner && Boolean(workspace?.financeBranchId));
+  const canViewOwnerFinance = isOwner || isFinancePartner || isBranchManager;
   const packOpen = moduleId => (moduleState
     ? isAppModuleOpen(moduleState, moduleId)
     : isModuleEnabled(orgSettings, moduleId));
@@ -67,15 +71,17 @@ export function workspaceModuleAccess(orgSettings = {}, workspace = {}, moduleSt
   const isFinanceAgent = workspace?.role === "staff" && workspace?.collectionScope !== "accounts";
   const dailyOpen = (canViewOwnerFinance || isFinanceAgent) && packOpen("daily");
   const monthlyOpen = (canViewOwnerFinance || isFinanceAgent) && packOpen("monthly");
-  const chitOpen = canViewOwnerFinance && packOpen("chit");
-  const cashbookOpen = canViewOwnerFinance && packOpen("cashbook");
-  const accountsOpen = (isOwner || isAccountsUser || isFinancePartner) && packOpen("accounts");
+  const chitOpen = canViewOwnerFinance && !branchLimited && packOpen("chit");
+  const cashbookOpen = canViewOwnerFinance && !branchLimited && packOpen("cashbook");
+  const accountsOpen = (isOwner || isAccountsUser || (isFinancePartner && !branchLimited)) && packOpen("accounts");
   return {
     isOwner,
     isAccountsUser,
     isFinancePartner,
+    isBranchManager,
+    branchLimited,
     canViewOwnerFinance,
-    canWriteFinance: isOwner,
+    canWriteFinance: isOwner || isBranchManager,
     daily: dailyOpen,
     monthly: monthlyOpen,
     chit: chitOpen,

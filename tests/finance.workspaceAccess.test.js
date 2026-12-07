@@ -39,6 +39,7 @@ test("workspace access helpers recognize accounts role", () => {
     isStaff: false,
     isAccountsUser: true,
     isFinancePartner: false,
+    isBranchManager: false,
     canViewOwnerFinance: false,
     canWriteFinance: false,
   });
@@ -76,4 +77,33 @@ test("finance collection agents can open Daily and Monthly to collect; route age
   const routeAgent = workspaceModuleAccess({ featurePacks: ["full"] }, { role: "staff", collectionScope: "accounts" });
   assert.equal(routeAgent.daily, false);
   assert.equal(routeAgent.monthly, false);
+});
+
+test("branch manager: owner-like Daily / Monthly for one branch, nothing business-wide", () => {
+  const access = workspaceAccess({ role: "branch_manager" });
+  assert.equal(access.roleKnown, true);
+  assert.equal(access.isBranchManager, true);
+  assert.equal(access.canViewOwnerFinance, true);
+  assert.equal(access.canWriteFinance, true);
+  assert.equal(workspaceSessionAllowed({ role: "branch_manager", active: true }), true);
+  assert.equal(workspaceChromeAllowed("financier", "branch_manager"), true);
+  const modules = workspaceModuleAccess({ featurePacks: ["full"] }, { role: "branch_manager", financeBranchId: "b2" });
+  assert.equal(modules.daily, true);
+  assert.equal(modules.monthly, true);
+  assert.equal(modules.canWriteFinance, true);
+  assert.equal(modules.chit, false);
+  assert.equal(modules.cashbook, false);
+  assert.equal(modules.accounts, false);
+});
+
+test("a partner limited to a branch loses cashbook, chits and Accounts; an unlimited partner keeps them", () => {
+  const limited = workspaceModuleAccess({ featurePacks: ["full"] }, { role: "finance_partner", financeBranchId: "b2" });
+  assert.equal(limited.daily, true);
+  assert.equal(limited.cashbook, false);
+  assert.equal(limited.chit, false);
+  assert.equal(limited.accounts, false);
+  assert.equal(limited.canWriteFinance, false);
+  const all = workspaceModuleAccess({ featurePacks: ["full"] }, { role: "finance_partner" });
+  assert.equal(all.cashbook, true);
+  assert.equal(all.accounts, true);
 });

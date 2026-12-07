@@ -1,7 +1,9 @@
-export function staffAssignableLoans(loans, { selectedAgentId, search = "", statusOf } = {}) {
+export function staffAssignableLoans(loans, { selectedAgentId, search = "", statusOf, branchId = "" } = {}) {
   const query = String(search || "").toLowerCase();
   return (loans || []).filter(loan =>
     statusOf(loan) === "active"
+    // An agent limited to a branch (migration 160) takes only that branch's customers.
+    && (!branchId || loan.branchId === branchId)
     && (!loan.collectionAgentId || loan.collectionAgentId === selectedAgentId)
     && `${loan.customerName || ""} ${loan.phone || ""}`.toLowerCase().includes(query)
   );

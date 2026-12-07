@@ -136,7 +136,11 @@ export default async function handler(req, res) {
     if (!profile || profile.role !== "owner" || !profile.is_active) return json(res, 403, { error: "Only an active financier can manage agents" });
     if (req.method === "GET") {
       const staffSelect = "id,full_name,email,phone,is_active,created_at,collection_scope,accounts_company_id";
-      let agentsResponse = await fetch(`${supabaseUrl}/rest/v1/profiles?organization_id=eq.${profile.organization_id}&role=eq.staff&select=${staffSelect}&order=created_at.desc`, { headers: headers(serviceKey) });
+      // finance_branch_id arrives with migration 160 (branches); fall back without it.
+      let agentsResponse = await fetch(`${supabaseUrl}/rest/v1/profiles?organization_id=eq.${profile.organization_id}&role=eq.staff&select=${staffSelect},finance_branch_id&order=created_at.desc`, { headers: headers(serviceKey) });
+      if (!agentsResponse.ok) {
+        agentsResponse = await fetch(`${supabaseUrl}/rest/v1/profiles?organization_id=eq.${profile.organization_id}&role=eq.staff&select=${staffSelect}&order=created_at.desc`, { headers: headers(serviceKey) });
+      }
       if (!agentsResponse.ok) {
         agentsResponse = await fetch(`${supabaseUrl}/rest/v1/profiles?organization_id=eq.${profile.organization_id}&role=eq.staff&select=id,full_name,email,phone,is_active,created_at&order=created_at.desc`, { headers: headers(serviceKey) });
       }

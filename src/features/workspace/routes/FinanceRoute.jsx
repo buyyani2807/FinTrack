@@ -60,7 +60,7 @@ export function FinanceRoute({ module, section = "overview" }) {
       onPaymentCorrect={correctPayment}
       onPaymentDelete={removePayment}
       onCollectionOrderChange={changeCollectionOrder}
-      role={showOwnerChrome ? "owner" : showFinancePartnerChrome ? "partner" : "staff"}
+      role={showOwnerChrome ? "owner" : workspace?.role === "branch_manager" ? "manager" : showFinancePartnerChrome ? "partner" : "staff"}
       logout={logout}
       authToken={user.authToken}
       orgSettings={workspace?.organizationSettings || {}}

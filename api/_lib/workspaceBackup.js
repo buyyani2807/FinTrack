@@ -92,7 +92,13 @@ async function exportFinance(orgId) {
     payments = await restGetAll(`payments?organization_id=eq.${orgId}&select=*`);
   }
   if (!customers.length && !accounts.length && !payments.length) return null;
+  // Branches (migration 160). Older databases without the tables back up as before.
+  const optional = path => restGetAll(path).catch(() => []);
+  const branches = await optional(`finance_branches?organization_id=eq.${orgId}&select=*`);
+  const branchMoves = await optional(`finance_customer_branch_moves?organization_id=eq.${orgId}&select=*`);
   return {
+    finance_branches: withOrgId(branches, orgId),
+    finance_customer_branch_moves: withOrgId(branchMoves, orgId),
     customers: withOrgId(customers, orgId),
     finance_accounts: withOrgId(accounts, orgId),
     rate_changes: rateChanges,

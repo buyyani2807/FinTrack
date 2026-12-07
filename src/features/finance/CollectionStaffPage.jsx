@@ -1,3 +1,4 @@
+import { MemberBranchSelect } from "./components/BranchesPanel.jsx";
 import { useEffect, useState } from "react";
 import { Select } from "../../components/Select.jsx";
 import { BackButton, Badge, Button, EmptyState, Field, Metric, Modal, Spinner } from "../../components/ui.jsx";
@@ -48,7 +49,7 @@ function WorksForField({ value, onChange, companies }) {
   return <Field label="Collects for"><Select value={value} onChange={event => onChange(event.target.value)}><option value="">Select</option><option value="finance">Finance and chit customers</option>{choices.map(company => <option key={company.id} value={`accounts:${company.id}`}>{company.name}</option>)}</Select></Field>;
 }
 
-export function CollectionStaffPage({ loans, loadAgents, createAgent, assignAgent, updateAgent, staffId = null, onSelect, companies = [], loadRouteCustomers, onOpenRoutes }) {
+export function CollectionStaffPage({ loans, loadAgents, createAgent, assignAgent, updateAgent, staffId = null, onSelect, companies = [], loadRouteCustomers, onOpenRoutes, branches = [], setAgentBranch = null }) {
   const [agents, setAgents] = useState([]), [search, setSearch] = useState(""), [showCreate, setShowCreate] = useState(false), [showEdit, setShowEdit] = useState(false), [showPin, setShowPin] = useState(false), [issued, setIssued] = useState(null), [error, setError] = useState(""), [draftIds, setDraftIds] = useState([]), [saved, setSaved] = useState(""), [loading, setLoading] = useState(true), [routeLoading, setRouteLoading] = useState(false);
   const refresh = async () => {
     setLoading(true); setError("");
@@ -81,7 +82,18 @@ export function CollectionStaffPage({ loans, loadAgents, createAgent, assignAgen
   const [draftFor, setDraftFor] = useState(null);
   if (selected && draftFor !== selected.id) { setDraftFor(selected.id); resetDraft(selected); }
   const assigned = loan => draftIds.includes(loan.id);
-  const visibleLoans = staffAssignableLoans(loans, { selectedAgentId: selected?.id, search, statusOf: loanStatus }).sort(byCustomerName);
+  const agentBranchId = selected?.finance_branch_id || "";
+  const visibleLoans = staffAssignableLoans(loans, { selectedAgentId: selected?.id, search, statusOf: loanStatus, branchId: agentBranchId }).sort(byCustomerName);
+  const [branchBusy, setBranchBusy] = useState(false);
+  const changeAgentBranch = async branchId => {
+    if (!setAgentBranch || !selected) return;
+    setBranchBusy(true); setError(""); setSaved("");
+    try {
+      await setAgentBranch(selected.id, branchId);
+      setAgents(current => current.map(agent => agent.id === selected.id ? { ...agent, finance_branch_id: branchId || null } : agent));
+      setSaved(branchId ? "Branch saved. This agent now takes customers from that branch only." : "Branch removed. This agent can take customers from any branch.");
+    } catch (e) { setError(e.message || "Could not change the agent's branch."); } finally { setBranchBusy(false); }
+  };
   const routeCustomers = shownRouteCustomers.filter(customer => `${customer.name} ${customer.phone} ${customer.routeName}`.toLowerCase().includes(search.trim().toLowerCase()));
   const pagedRoutes = usePagedList(routeCustomers, `${selected?.id}|${search}|routes`);
   const pagedLoans = usePagedList(visibleLoans, `${selected?.id}|${search}|loans`);
@@ -115,7 +127,7 @@ export function CollectionStaffPage({ loans, loadAgents, createAgent, assignAgen
           <AccPager page={pagedRoutes.page} pages={pagedRoutes.pages} total={pagedRoutes.total} from={pagedRoutes.from} to={pagedRoutes.to} onPage={pagedRoutes.setPage} noun="customers" />
           {!routeLoading && !shownRouteCustomers.length && <p className="copy spacer">No customers on a route for this agent yet. Open routes for {worksForLabel(selected, companies)} and assign {selected.full_name}.</p>}
         </div> : <div className="card">
-          <div className="toolbar"><div><strong>Assigned customers</strong><p className="small">Finance and chit customers only. Select customers, then save. {draftIds.length} customers selected.</p></div></div>
+          <div className="toolbar"><div><strong>Assigned customers</strong><p className="small">Finance and chit customers only. Select customers, then save. {draftIds.length} customers selected.</p></div>{branches.length > 1 && setAgentBranch && <label className="finance-branch-switcher"><span className="small">Agent's branch</span><MemberBranchSelect branches={branches} value={agentBranchId} disabled={branchBusy} label={`Branch for ${selected.full_name}`} onChange={changeAgentBranch} /></label>}</div>
           {saved && <p className="green small">{saved}</p>}
           <div className="customer-search"><input aria-label="Search customers" placeholder="Search customers" value={search} onChange={e => setSearch(e.target.value)} /></div>
           <div className="table"><table><thead><tr><th>Customer</th><th>Finance</th><th>Outstanding</th><th>Assigned</th></tr></thead><tbody>{pagedLoans.items.map(loan => <tr key={loan.id}><td>{loan.customerName}<br /><span className="small">{loan.phone}</span></td><td>{financeKindLabel(loan.kind)}</td><td>{money(loanBalance(loan))}</td><td><input type="checkbox" aria-label={`Assign ${loan.customerName}`} checked={assigned(loan)} onChange={() => toggle(loan.id)} /></td></tr>)}</tbody></table></div>
