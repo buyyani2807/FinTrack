@@ -1,8 +1,8 @@
 import { AccMoreMenu } from "../AccUi.jsx";
-import { stockStatus } from "../../model/inventoryModel.js";
+import { itemStockBadge } from "../../model/restockAlert.js";
 import { money } from "../../accountsFormat.js";
 
-export function ItemsTable({ filtered, stockByItem, setDetailId, saving, openEdit, onSetItemActive, onDeleteItem }) {
+export function ItemsTable({ filtered, stockByItem, restock = null, setDetailId, saving, openEdit, onSetItemActive, onDeleteItem }) {
   return (
     <div className="table spacer acc-table-wrap acc-items-desktop">
       <table>
@@ -21,7 +21,7 @@ export function ItemsTable({ filtered, stockByItem, setDetailId, saving, openEdi
         <tbody>
           {filtered.map(item => {
             const stock = stockByItem[item.id];
-            const status = stockStatus(stock, item.reorderLevel);
+            const badge = itemStockBadge(item, restock);
             return (
               <tr key={item.id}>
                 <td className="acc-cell-stack">
@@ -32,8 +32,8 @@ export function ItemsTable({ filtered, stockByItem, setDetailId, saving, openEdi
                 <td>{item.unit}</td>
                 <td className="acc-num">{money(item.sellingPrice)}</td>
                 <td className="acc-num">{money(item.purchasePrice)}</td>
-                <td className={`acc-num${status === "low" && item.isActive !== false ? " acc-stock-low" : ""}`}>{stock == null ? "—" : `${stock} ${item.unit}`}</td>
-                <td>{item.isActive === false ? <span className="acc-doc-status tone-muted">Inactive</span> : status === "low" ? <span className="acc-doc-status tone-warn">Low stock</span> : <span className="acc-doc-status tone-green">Active</span>}</td>
+                <td className={`acc-num${badge.tone === "tone-warn" ? " acc-stock-low" : ""}`}>{stock == null ? "—" : `${stock} ${item.unit}`}</td>
+                <td><span className={`acc-doc-status ${badge.tone}`}>{badge.label}</span></td>
                 <td><div className="acc-item-actions">
                   <button type="button" className="btn" disabled={saving} onClick={() => openEdit(item)}>Edit</button>
                   <AccMoreMenu

@@ -1,13 +1,13 @@
 import { AccMoreMenu } from "../AccUi.jsx";
-import { stockStatus } from "../../model/inventoryModel.js";
+import { itemStockBadge } from "../../model/restockAlert.js";
 import { money } from "../../accountsFormat.js";
 
-export function ItemCards({ filtered, stockByItem, setDetailId, saving, openEdit, onSetItemActive, onDeleteItem }) {
+export function ItemCards({ filtered, stockByItem, restock = null, setDetailId, saving, openEdit, onSetItemActive, onDeleteItem }) {
   return (
     <div className="acc-item-cards spacer">
       {filtered.map(item => {
         const stock = stockByItem[item.id];
-        const status = stockStatus(stock, item.reorderLevel);
+        const badge = itemStockBadge(item, restock);
         return (
           <article key={item.id} className="card acc-item-card">
             <div className="acc-item-line-card-top">
@@ -15,7 +15,7 @@ export function ItemCards({ filtered, stockByItem, setDetailId, saving, openEdit
                 <strong>{item.name}</strong>
                 <p className="small">{item.sku} · {item.itemType}</p>
               </div>
-              {item.isActive === false ? <span className="acc-doc-status tone-muted">Inactive</span> : status === "low" ? <span className="acc-doc-status tone-warn">Low stock</span> : <span className="acc-doc-status tone-green">Active</span>}
+              <span className={`acc-doc-status ${badge.tone}`}>{badge.label}</span>
             </div>
             <p className="acc-ledger-card-amounts">
               <span>Sell <strong>{money(item.sellingPrice)}</strong></span>

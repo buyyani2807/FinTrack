@@ -8683,3 +8683,15 @@
 /* Setup › Accounts logins: "Show logins of all companies" */
 .accounts-inline-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .acc-commission-search { max-width: 280px; }
+
+/* Inventory › Items restock alert: one summary line, the most urgent few, "+N more". */
+.accounts-dashboard .acc-restock { align-items: flex-start; }
+.accounts-dashboard .acc-restock-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.accounts-dashboard .acc-restock-head > strong { padding-top: 0; }
+.accounts-dashboard .acc-restock-head .btn { min-height: 32px; padding: 4px 14px; }
+.accounts-dashboard .acc-low-stock-more { min-height: 32px; padding: 4px 12px; border: 1px dashed color-mix(in srgb, var(--ft-warning) 45%, transparent); border-radius: 999px; background: transparent; color: var(--ft-warning); font: 700 var(--ft-type-label)/1.2 var(--ft-font); cursor: pointer; }
+.accounts-dashboard .acc-low-stock-more:hover { border-style: solid; }
+.accounts-dashboard .acc-restock-note { margin: 10px 0 0; color: var(--ft-muted, inherit); }
+.accounts-dashboard .acc-restock-dismiss { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--ft-text); opacity: .6; cursor: pointer; }
+.accounts-dashboard .acc-restock-dismiss:hover { opacity: 1; background: color-mix(in srgb, var(--ft-warning) 12%, transparent); }
+.accounts-dashboard .acc-link-btn { padding: 0; border: 0; background: none; color: var(--ft-primary); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
