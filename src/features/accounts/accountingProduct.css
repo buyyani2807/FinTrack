@@ -8679,3 +8679,6 @@
   background: var(--warn-soft, #fff6e5);
   border: 1px solid var(--warn-line, #f0d9a8);
 }
+
+/* Setup › Accounts logins: "Show logins of all companies" */
+.accounts-inline-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }

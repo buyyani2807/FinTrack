@@ -281,7 +281,7 @@ export default async function handler(req, res) {
       const rows = await existingProfile.json().catch(() => []);
       const row = Array.isArray(rows) ? rows[0] : null;
       if (row && row.organization_id !== orgId) {
-        return json(res, 409, { error: "That email already belongs to another MyFinTracker business. Use a different email." });
+        return json(res, 409, { error: "That email already has its own MyFinTracker login for a different business (for example, they signed up themselves). A login can belong to only one business, so use a different email for this person." });
       }
       if (row && row.organization_id === orgId && row.role === "owner") {
         return json(res, 400, { error: "That email is already the owner of this business." });

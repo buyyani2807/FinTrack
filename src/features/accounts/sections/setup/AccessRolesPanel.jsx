@@ -8,6 +8,7 @@ import {
 import { Select } from "../../../../components/Select.jsx";
 import { Field, AccSetupSection, AccTable } from "../../components/AccUi.jsx";
 import { roleLabel } from "../../model/counterSettings.js";
+import { membersForCompany } from "../../model/teamLogins.js";
 
 const emptyDraft = (activeCompanyId = "") => ({
   fullName: "",
@@ -109,6 +110,11 @@ export function AccessRolesPanel({
   const [loadError, setLoadError] = useState("");
   const [editingCompaniesFor, setEditingCompaniesFor] = useState(null);
   const [editCompanyIds, setEditCompanyIds] = useState([]);
+  const [showAllCompanies, setShowAllCompanies] = useState(false);
+  // Logins for the company that is open (and any with no company yet), unless "all companies" is on.
+  const shownMembers = showAllCompanies ? members : membersForCompany(members, activeCompanyId);
+  const otherCompanyLogins = members.length - membersForCompany(members, activeCompanyId).length;
+  const activeCompanyName = activeCompanies.find(company => company.id === activeCompanyId)?.name || "";
 
   useEffect(() => {
     setDraft(current => {
@@ -157,7 +163,7 @@ export function AccessRolesPanel({
       title="Add CA / Accounts login"
       copy="Create a login for your CA or bookkeeper. They use Owner sign-in with the email and temporary password you share. They only see Accounts, and only the companies you choose. Requires migrations 109 and 111."
       collapsible
-      summary={`${members.filter(row => row.active).length} logins`}
+      summary={`${membersForCompany(members, activeCompanyId).filter(row => row.active).length} logins`}
     >
       <div className="accounts-collab-guide">
         <div>
@@ -268,9 +274,22 @@ export function AccessRolesPanel({
 
       {loadError ? <p className="notice" role="alert">{loadError}</p> : null}
 
-      <h4 className="acc-subsection-title">Existing logins</h4>
-      <AccTable columns={["Name", "Email", "Access", "Companies", ""]} empty={!members.length && "No CA or Accounts logins yet."}>
-        {members.map(row => (
+      <div className="accounts-action-row">
+        <h4 className="acc-subsection-title">
+          {showAllCompanies || !activeCompanyName ? "Existing logins · all companies" : `Existing logins · ${activeCompanyName}`}
+        </h4>
+        {activeCompanyId && (otherCompanyLogins > 0 || showAllCompanies) ? (
+          <label className="small accounts-inline-check">
+            <input type="checkbox" checked={showAllCompanies} onChange={event => setShowAllCompanies(event.target.checked)} />
+            {" "}Show logins of all companies{otherCompanyLogins > 0 && !showAllCompanies ? ` (${otherCompanyLogins} more)` : ""}
+          </label>
+        ) : null}
+      </div>
+      <AccTable
+        columns={["Name", "Email", "Access", "Companies", ""]}
+        empty={!shownMembers.length && (members.length ? `No logins for ${activeCompanyName || "this company"} yet.` : "No CA or Accounts logins yet.")}
+      >
+        {shownMembers.map(row => (
           <tr key={row.userId}>
             <td>{row.fullName || "—"}{row.active === false ? " · inactive" : ""}</td>
             <td>{row.email || "—"}</td>
