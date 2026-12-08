@@ -8,11 +8,13 @@ import { rupeesInWords } from "../../accounts/model/payroll.js";
 
 const clean = value => String(value ?? "").trim();
 
-/** Rows shown on the PDF; blank values are left out. */
+/**
+ * Rows shown on the PDF; blank values are left out. The financed amount (monthly) and total
+ * repayment (daily) are the table's total bar, so they are not repeated as rows.
+ */
 export function accountOpeningRows(kind, v = {}) {
   const rows = kind === "monthly"
     ? [
-      ["Financed Amount", v.financed_amount],
       ["Amount Paid to Customer", v.amount_paid],
       ["Interest Rate", v.interest_rate],
       ["First Month Interest", v.interest_amount],
@@ -25,7 +27,6 @@ export function accountOpeningRows(kind, v = {}) {
       ["Amount Paid to Customer", v.amount_paid],
       ["Interest", v.interest_amount],
       ["Interest Rate", v.interest_rate],
-      ["Total Repayment", v.total_repayment],
       ["Daily Payment", v.daily_installment],
       ["Repayment Period", clean(v.repayment_days) ? `${clean(v.repayment_days)} days` : ""],
       ["Start Date", v.start_date],
@@ -72,16 +73,10 @@ export function accountOpeningPdfModel({ kind = "daily", variables = {}, finance
       subtotalLabel: daily ? "TOTAL REPAYMENT" : "FINANCED AMOUNT",
       subtotal: clean(daily ? v.total_repayment : v.financed_amount),
       taxLines: [],
+      // One line: period, dates and the rest are already in the table (keeps it to one page).
       summary: daily
-        ? [
-          { label: "Daily Payment", value: clean(v.daily_installment), bold: true, big: true, rule: true },
-          clean(v.repayment_days) ? { label: "Repayment Period", value: `${clean(v.repayment_days)} days` } : null,
-          clean(v.completion_date) ? { label: "Expected Completion", value: clean(v.completion_date) } : null,
-        ].filter(Boolean)
-        : [
-          { label: "Monthly Payment", value: clean(v.monthly_installment), bold: true, big: true, rule: true },
-          clean(v.first_payment_date) ? { label: "First Payment Date", value: clean(v.first_payment_date) } : null,
-        ].filter(Boolean),
+        ? [{ label: "Daily Payment", value: clean(v.daily_installment), bold: true, big: true, rule: true }]
+        : [{ label: "Monthly Payment", value: clean(v.monthly_installment), bold: true, big: true, rule: true }],
       wordsLabel: "Financed Amount (in words)",
       words: rupeesInWords(Number(financedAmount || 0)),
       settlement: "",

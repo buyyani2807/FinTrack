@@ -68,7 +68,6 @@ test("Account Opening PDF carries every figure from the message", () => {
     "Amount Paid to Customer: ₹45,000",
     "Interest: ₹5,000",
     "Interest Rate: 11.11%",
-    "Total Repayment: ₹50,000",
     "Daily Payment: ₹500",
     "Repayment Period: 100 days",
     "Start Date: 08 Dec 2026",
@@ -77,6 +76,10 @@ test("Account Opening PDF carries every figure from the message", () => {
   const model = accountOpeningPdfModel({ kind: "daily", variables: vars, financedAmount: 50000, branding: settings });
   assert.equal(model.title, "ACCOUNT OPENING");
   assert.equal(model.retail.words, "Rupees Fifty Thousand Only");
+  // Total repayment is the table's total bar, not repeated as a row.
+  assert.equal(model.retail.subtotalLabel, "TOTAL REPAYMENT");
+  assert.equal(model.retail.subtotal, "₹50,000");
+  assert.equal(model.retail.summary.length, 1);
 });
 
 test("link card wording for an opened account", () => {
@@ -102,4 +105,19 @@ test("one branch: no Branch line, business phone", () => {
   const text = buildConfirmationMessage(CONFIRMATION_EVENTS.daily, vars, settings, "");
   assert.doesNotMatch(text, /Branch:/);
   assert.match(text, /Account No: FT-F0738B14\nFinanced Amount/);
+});
+
+test("Account Opening PDF stays on one page with logo, branch address and long terms", async () => {
+  const { renderAccountOpeningPdf } = await import("../src/features/receipts/io/accountOpeningPdf.js");
+  const terms = Array(4).fill("Payments are due daily before 6 pm. Late payments may attract a penalty as agreed.").join(" ");
+  for (const kind of ["daily", "monthly"]) {
+    const pdf = renderAccountOpeningPdf({
+      kind,
+      variables: { ...vars, branch_name: "Kukatpally", monthly_installment: "₹1,000", first_payment_date: "08 Jan 2027" },
+      financedAmount: 50000,
+      branding: { ...settings, companyAddress: "Plot 12, Road No 4, KPHB Colony 6th Phase, Kukatpally, Hyderabad 500072", companyEmail: "support@example.com", receiptTerms: terms },
+      customerPhone: "9876500000",
+    });
+    assert.equal((pdf.match(/\/Type\s*\/Page[^s]/g) || []).length, 1, kind);
+  }
 });
