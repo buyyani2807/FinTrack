@@ -17,6 +17,7 @@ import { RouteCollectionsEntryCard } from "../routeCollections/RouteCollectionsP
 import { UpcomingPaymentsSection } from "../receipts/components/UpcomingPaymentsSection.jsx";
 import { buildFinanceReceipt, formatReceiptDate, nextMonthlyPayment } from "../receipts/model/receiptModel.js";
 import { buildDailyAccountOpenedVariables, buildMonthlyAccountOpenedVariables, CONFIRMATION_EVENTS, eventTypeForFinanceLoan, financeConfirmationToast, sendTransactionConfirmation } from "../receipts/io/transactionConfirmations.js";
+import { accountOpeningLinkFor } from "../receipts/io/accountOpeningShare.js";
 import { buildChitUpcomingRows } from "../receipts/model/upcomingPayments.js";
 import { CustomerStatementPage } from "../statements/CustomerStatementPage.jsx";
 import { EditAccount, NewFinance, Payment } from "./components/AccountForms.jsx";
@@ -168,7 +169,10 @@ export function Financier({
       });
     return () => { cancelled = true; };
   }, [role, authToken, activeChitSchemes, activeChitSchemesLoaded, dashboardExtrasReady]);
-  const runFinanceConfirmation = async (loanLike, { resend = false } = {}) => {
+  const runFinanceConfirmation = async (account, { resend = false } = {}) => {
+    // Branch name / phone for the message and PDF; a branch manager's new account is in their branch.
+    const branchId = account.branchId || lockedBranchId || "";
+    const loanLike = account.branchInfo ? account : { ...account, branchId, branchInfo: receiptBranch(branches, branchId) };
     const eventType = eventTypeForFinanceLoan(loanLike);
     const variables = eventType === CONFIRMATION_EVENTS.monthly
       ? buildMonthlyAccountOpenedVariables(loanLike, orgSettings, workspace)
@@ -184,6 +188,7 @@ export function Financier({
       updateConfirmationStatus: updateTransactionConfirmationStatus,
       recordResend: recordTransactionConfirmationResend,
       resend,
+      linkFor: () => accountOpeningLinkFor({ token: authToken, loan: loanLike, variables, settings: orgSettings }),
     });
     loadTransactionConfirmationLog(authToken).then(setConfirmationLogState).catch(() => {});
     return financeConfirmationToast(result);

@@ -94,32 +94,40 @@ Please arrange payment at the earliest.
 Thank you,
 {company_name}
 {company_phone}`,
-  daily_account_opened: `Hello {customer_name},
-Your Daily Finance account has been successfully opened.
+  // Account opened: a short note and a link to the Account Opening PDF, like payment receipts
+  // and Counter bills. With no link (offline) the full text below (ACCOUNT_OPENED_FULL_TEXT) is sent.
+  daily_account_opened: `Hi {customer_name},
+
+Your Daily Finance account with *{company_name}* is open.
+
 Account No: {account_number}
-Financed Amount: {financed_amount}
-Amount Paid to Customer: {amount_paid}
-Interest: {interest_amount}
-Interest Rate: {interest_rate}
-Total Repayment: {total_repayment}
-Daily Payment: {daily_installment}
-Repayment Period: {repayment_days} days
+Branch: {branch_name}
+Amount Paid to You: *{amount_paid}*
+Daily Payment: *{daily_installment}* for {repayment_days} days
 Start Date: {start_date}
-Expected Completion: {completion_date}
-Thank you,
-{company_name}`,
-  monthly_account_opened: `Hello {customer_name},
-Your Monthly Finance account has been successfully opened.
+
+View your account details:
+{receipt_link}
+
+Thank you!
+{company_name}
+{company_phone}`,
+  monthly_account_opened: `Hi {customer_name},
+
+Your Monthly Finance account with *{company_name}* is open.
+
 Account No: {account_number}
-Financed Amount: {financed_amount}
-Amount Paid to Customer: {amount_paid}
-Interest Rate: {interest_rate}
-First Month Interest: {interest_amount}
-Monthly Payment: {monthly_installment}
-Start Date: {start_date}
+Branch: {branch_name}
+Amount Paid to You: *{amount_paid}*
+Monthly Payment: *{monthly_installment}* ({interest_rate})
 First Payment Date: {first_payment_date}
-Thank you,
-{company_name}`,
+
+View your account details:
+{receipt_link}
+
+Thank you!
+{company_name}
+{company_phone}`,
   chit_lift_confirmation: `Hello {member_name},
 Congratulations! Your chit has been successfully lifted.
 Scheme: {scheme_name}
@@ -164,7 +172,46 @@ Please review and confirm.
 // Built-in receipt templates before the short-note-with-link format. The Settings page saved
 // copies of these alongside any real edit, so a saved template that matches one exactly is
 // treated as "not customised" and gets the current default.
+/**
+ * The full account-opened messages (the defaults before the account link). Sent when no link
+ * could be made, so the customer still gets every figure; also retired as saved defaults.
+ */
+export const ACCOUNT_OPENED_FULL_TEXT = {
+  daily_account_opened: `Hello {customer_name},
+Your Daily Finance account has been successfully opened.
+Account No: {account_number}
+Financed Amount: {financed_amount}
+Amount Paid to Customer: {amount_paid}
+Interest: {interest_amount}
+Interest Rate: {interest_rate}
+Total Repayment: {total_repayment}
+Daily Payment: {daily_installment}
+Repayment Period: {repayment_days} days
+Start Date: {start_date}
+Expected Completion: {completion_date}
+Thank you,
+{company_name}`,
+  monthly_account_opened: `Hello {customer_name},
+Your Monthly Finance account has been successfully opened.
+Account No: {account_number}
+Financed Amount: {financed_amount}
+Amount Paid to Customer: {amount_paid}
+Interest Rate: {interest_rate}
+First Month Interest: {interest_amount}
+Monthly Payment: {monthly_installment}
+Start Date: {start_date}
+First Payment Date: {first_payment_date}
+Thank you,
+{company_name}`,
+};
+
+/** Sent when no link could be made: the full text, with the branch once the business has branches. */
+export const ACCOUNT_OPENED_OFFLINE_TEXT = Object.fromEntries(Object.entries(ACCOUNT_OPENED_FULL_TEXT)
+  .map(([key, text]) => [key, text.replace("Account No: {account_number}\n", "Account No: {account_number}\nBranch: {branch_name}\n")]));
+
 const RETIRED_RECEIPT_TEMPLATES = {
+  daily_account_opened: ACCOUNT_OPENED_FULL_TEXT.daily_account_opened,
+  monthly_account_opened: ACCOUNT_OPENED_FULL_TEXT.monthly_account_opened,
   payment_receipt: `Hi {customer_name},
 We have received your payment of {amount}.
 Receipt No: {receipt_number}

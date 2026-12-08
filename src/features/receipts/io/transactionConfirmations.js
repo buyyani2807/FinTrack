@@ -1,5 +1,5 @@
-import { applyTemplate, resolveWhatsAppTemplate } from "../model/templateEngine.js";
-import { canWhatsAppShare, openWhatsAppShare } from "./receiptWhatsApp.js";
+import { ACCOUNT_OPENED_OFFLINE_TEXT, DEFAULT_WHATSAPP_TEMPLATES, applyTemplate, resolveWhatsAppTemplate } from "../model/templateEngine.js";
+import { canWhatsAppShare, openManualWhatsAppShare } from "./receiptWhatsApp.js";
 import { financeAccountId, formatReceiptDate } from "../model/receiptModel.js";
 import { addDays, addMonths } from "../../finance/model/loanState.js";
 import { dailyInstallmentAmount, monthlyInterestOnBalance } from "../../finance/model/calculations.js";
@@ -53,6 +53,17 @@ function companyName(settings = {}, workspace = {}) {
   return settings.companyName || workspace.businessName || "MyFinTracker";
 }
 
+/**
+ * Branch of the account (loan.branchInfo, as on payment receipts): its name, and its phone in
+ * place of the business phone when it has one. Empty for a business with one branch.
+ */
+function branchVariables(loan = {}, settings = {}) {
+  return {
+    branch_name: loan.branchInfo?.name || "",
+    company_phone: loan.branchInfo?.phone || settings.companyPhone || "",
+  };
+}
+
 /** Build daily account-opened template variables from stored loan fields. */
 export function buildDailyAccountOpenedVariables(loan, settings = {}, workspace = {}) {
   const financed = Number(loan.collectionAmount || 0);
@@ -63,6 +74,7 @@ export function buildDailyAccountOpenedVariables(loan, settings = {}, workspace 
   const completion = loan.startDate ? addDays(loan.startDate, 99) : "";
   const accountNo = financeAccountId(loan);
   return {
+    ...branchVariables(loan, settings),
     customer_name: loan.customerName || "",
     account_number: accountNo,
     account_id: accountNo,
@@ -80,7 +92,6 @@ export function buildDailyAccountOpenedVariables(loan, settings = {}, workspace 
     completion_date: formatReceiptDate(completion),
     first_payment_date: formatReceiptDate(loan.startDate),
     company_name: companyName(settings, workspace),
-    company_phone: settings.companyPhone || "",
   };
 }
 
@@ -92,6 +103,7 @@ export function buildMonthlyAccountOpenedVariables(loan, settings = {}, workspac
   const firstDue = loan.startDate ? addMonths(loan.startDate, 1) : "";
   const accountNo = financeAccountId(loan);
   return {
+    ...branchVariables(loan, settings),
     customer_name: loan.customerName || "",
     account_number: accountNo,
     account_id: accountNo,
@@ -109,7 +121,6 @@ export function buildMonthlyAccountOpenedVariables(loan, settings = {}, workspac
     completion_date: "",
     first_payment_date: formatReceiptDate(firstDue),
     company_name: companyName(settings, workspace),
-    company_phone: settings.companyPhone || "",
   };
 }
 
@@ -145,10 +156,27 @@ export function buildChitLiftVariables(payload = {}, settings = {}, workspace = 
   };
 }
 
-export function buildConfirmationMessage(eventType, variables, settings = {}) {
+/**
+ * The confirmation text. Account opened: the template carries {receipt_link} (the Account
+ * Opening PDF). Without a link (offline) the default short note is swapped for the full text,
+ * and an owner's own template loses its "View your account details:" line; a saved template
+ * with no {receipt_link} gets the link added at the end.
+ */
+export function buildConfirmationMessage(eventType, variables, settings = {}, link = "") {
   const templateKey = TEMPLATE_BY_EVENT[eventType];
-  const template = resolveWhatsAppTemplate(settings, templateKey);
-  return applyTemplate(template, variables);
+  let template = resolveWhatsAppTemplate(settings, templateKey);
+  const fullText = ACCOUNT_OPENED_OFFLINE_TEXT[templateKey];
+  if (!fullText) return applyTemplate(template, variables);
+  if (!link && template === DEFAULT_WHATSAPP_TEMPLATES[templateKey]) template = fullText;
+  let text = applyTemplate(template, { ...variables, receipt_link: link || "" });
+  // A business with one branch has no branch name: drop the empty "Branch:" line.
+  text = text.replace(/^[ \t]*Branch:[ \t]*(?:\n|$)/gim, "");
+  if (!link) {
+    text = text.replace(/^[ \t]*View your account details:[ \t]*(?:\n|$)/gim, "");
+  } else if (!/\{receipt_link\}/i.test(template)) {
+    text = `${text.trimEnd()}\n\nView your account details:\n${link}`;
+  }
+  return text.replace(/\n{3,}/g, "\n\n").trim();
 }
 
 export function eventTypeForFinanceLoan(loan) {
@@ -170,6 +198,8 @@ export async function sendTransactionConfirmation({
   updateConfirmationStatus,
   resend = false,
   recordResend,
+  // Optional: () => Promise<link>. Account opened sends a link to the Account Opening PDF.
+  linkFor = null,
 }) {
   const result = {
     ok: false,
@@ -204,8 +234,13 @@ export async function sendTransactionConfirmation({
       result.reason = "no_phone";
       return result;
     }
-    const message = buildConfirmationMessage(eventType, variables, settings);
-    const opened = openWhatsAppShare({ phone, message });
+    const link = linkFor ? await Promise.resolve(linkFor()).catch(() => "") : "";
+    const message = buildConfirmationMessage(eventType, variables, settings, link);
+    const opened = openManualWhatsAppShare({
+      phone,
+      message,
+      note: linkFor && !link ? "Sent as text only: the account details link needs an internet connection." : "",
+    }).opened;
     const status = opened ? "opened" : "failed";
     const error = opened ? null : "Could not open WhatsApp";
     if (resend) await recordResend?.(token, eventType, sourceId, status, error);

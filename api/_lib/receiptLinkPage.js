@@ -39,6 +39,8 @@ const DOCUMENTS = {
   delivery_challan: { noun: "Delivery Challan", amountLabel: "Goods Value" },
   purchase_order: { noun: "Purchase Order", amountLabel: "Order Value" },
   goods_receipt: { noun: "Goods Receipt", amountLabel: "Goods Value" },
+  // Daily / Monthly Finance account opened (162_account_opening_link.sql).
+  account_opening: { noun: "Account", amountLabel: "Financed Amount" },
 };
 
 /** Card and page wording for a link: what the document is, which amount to show, and its status pill. */
@@ -64,6 +66,9 @@ export function documentWording(row) {
       pillColor: "#2f8a57",
       status: balance > 0 ? `Balance ${rupees(balance)}` : "Fully paid",
     };
+  }
+  if (row?.kind === "account_opening") {
+    return { noun: doc.noun, amountLabel: doc.amountLabel, amount: Number(row?.amount || 0), pill: "Opened", pillColor: "#2f8a57", status: "Account opened" };
   }
   return { noun: doc.noun, amountLabel: doc.amountLabel, amount: Number(row?.amount || 0), pill: doc.noun, pillColor: "#2e3a5c", status: "" };
 }

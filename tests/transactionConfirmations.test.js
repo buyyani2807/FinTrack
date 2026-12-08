@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { DEFAULT_WHATSAPP_TEMPLATES, applyTemplate, resolveWhatsAppTemplate } from "../src/features/receipts/model/templateEngine.js";
 import {
   buildAuctionLiftPayload,
+  buildConfirmationMessage,
   buildChitLiftVariables,
   buildDailyAccountOpenedVariables,
   buildFixedLiftPayload,
@@ -64,9 +65,13 @@ test("daily account confirmation uses stored amounts and 100-day schedule", () =
   assert.equal(vars.daily_installment, "₹100");
   assert.equal(vars.repayment_days, "100");
   assert.equal(vars.company_name, "Srihitha");
+  // Default: short note with the account link; the full figures are in the PDF behind it,
+  // and in the text sent when no link can be made (offline).
   const message = applyTemplate(resolveWhatsAppTemplate({}, "daily_account_opened"), vars);
   assert.match(message, /Ravi/);
-  assert.match(message, /₹10,000/);
+  assert.match(message, /\{receipt_link\}|View your account details/);
+  const offline = buildConfirmationMessage(CONFIRMATION_EVENTS.daily, vars, {}, "");
+  assert.match(offline, /₹10,000/);
 });
 
 test("monthly account confirmation uses principal and first-month interest helper", () => {

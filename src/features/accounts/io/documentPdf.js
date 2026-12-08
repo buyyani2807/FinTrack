@@ -350,7 +350,7 @@ const MUTED = [0.36, 0.39, 0.48];
 const GOLD = [0.79, 0.66, 0.38];
 const CREAM = [0.98, 0.955, 0.905];
 
-function retailColumns(spec, left, width, particulars = false) {
+function retailColumns(spec, left, width, particulars = false, amountLabel = "Amount") {
   const small = spec.id === "a5";
   const no = small ? 22 : 34;
   const qty = small ? 58 : 76;
@@ -360,7 +360,7 @@ function retailColumns(spec, left, width, particulars = false) {
   const cols = particulars ? [
     { key: "index", label: "No", width: no, align: "center" },
     { key: "name", label: "Particulars", width: width - no - total * 1.3 },
-    { key: "amount", label: "Amount", width: total * 1.3, align: "right" },
+    { key: "amount", label: amountLabel, width: total * 1.3, align: "right" },
   ] : [
     { key: "index", label: "No", width: no, align: "center" },
     { key: "name", label: "Items", width: width - no - qty - rate - total },
@@ -461,7 +461,7 @@ function drawRetailBill(model, surface, logo, qr) {
   surface.y += 12;
 
   // Items.
-  const cols = retailColumns(spec, surface.left, surface.width, Boolean(r.particulars));
+  const cols = retailColumns(spec, surface.left, surface.width, Boolean(r.particulars), r.amountColumnLabel || "Amount");
   const rowPad = base * (small ? 0.55 : 0.9);
   const header = () => {
     const h = base * 2.6;
