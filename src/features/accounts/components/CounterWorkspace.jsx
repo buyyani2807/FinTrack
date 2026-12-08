@@ -182,6 +182,9 @@ export function CounterWorkspace({
   editBillId = null,
   onEditBillHandled = null,
   workspace = null,
+  // A cashier login bills under its own name: filled from the login and not editable, so every
+  // bill (and its commission) is credited to the person signed in.
+  lockedCashierName = "",
 }) {
   const searchRef = useRef(null);
   const [pinPrompt, setPinPrompt] = useState(null);
@@ -332,10 +335,17 @@ export function CounterWorkspace({
   );
 
   // Cashier name is kept per login: on this device, and on the account for other devices.
+  // A cashier login always uses its own name.
+  const cashierLocked = Boolean(String(lockedCashierName || "").trim());
   useEffect(() => {
     if (!companyId) {
       setCashierName("");
       setDeliveryNames([]);
+      return undefined;
+    }
+    if (cashierLocked) {
+      setCashierName(String(lockedCashierName).trim());
+      setDeliveryNames(readDeliveryNames(companyId));
       return undefined;
     }
     setCashierName(readCounterSession(companyId, userId).cashierName || "");
@@ -348,7 +358,7 @@ export function CounterWorkspace({
       saveCounterSession(companyId, { cashierName: name }, userId);
     });
     return () => { alive = false; };
-  }, [companyId, userId, token]);
+  }, [companyId, userId, token, cashierLocked, lockedCashierName]);
 
   useEffect(() => {
     if (!companyId) {
@@ -1815,13 +1825,17 @@ export function CounterWorkspace({
               <span className="small">Cashier</span>
               <input
                 value={cashierName}
-                placeholder="Name"
+                placeholder="Your name"
+                readOnly={cashierLocked}
+                title={cashierLocked ? "Bills are recorded under your login name." : "Name recorded on each bill (Sales by cashier, commission)."}
+                aria-label="Cashier name"
                 onChange={event => {
+                  if (cashierLocked) return;
                   const value = event.target.value;
                   setCashierName(value);
                   if (companyId) saveCounterSession(companyId, { cashierName: value }, userId);
                 }}
-                onBlur={event => { if (companyId) saveCounterCashierName(token, companyId, event.target.value); }}
+                onBlur={event => { if (companyId && !cashierLocked) saveCounterCashierName(token, companyId, event.target.value); }}
               />
             </label>
             <label className="counter-session-chip">

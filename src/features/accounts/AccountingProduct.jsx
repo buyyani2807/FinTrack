@@ -2855,6 +2855,7 @@ const openVoucher = () => {
           canWrite={canWrite}
           canManage={false}
           needsSupervisor
+          lockedCashierName={workspace?.fullName || ""}
           saving={saving}
           accounts={accountsForCounterPay(visibleAccounts, counterSettings.paymentMap)}
           items={items}
