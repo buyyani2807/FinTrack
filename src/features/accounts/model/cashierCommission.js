@@ -135,6 +135,19 @@ export function cashierCommission({ vouchers = [], voucherItemLines = [], items 
     .sort((a, b) => b.commission - a.commission || b.saleValue - a.saleValue || a.cashier.localeCompare(b.cashier));
 }
 
+export const COMMISSION_ITEMS_SHOWN = 15;
+
+/**
+ * Items shown in a cashier's breakdown: the top 15 by commission (already sorted), all of them
+ * once "Show all" is chosen, or those matching a search. Totals always cover every item.
+ */
+export function commissionItemsShown(items = [], { search = "", showAll = false, limit = COMMISSION_ITEMS_SHOWN } = {}) {
+  const needle = String(search || "").trim().toLowerCase();
+  const matched = needle ? (items || []).filter(item => String(item.itemName || "").toLowerCase().includes(needle)) : (items || []);
+  const shown = showAll || needle ? matched : matched.slice(0, limit);
+  return { items: shown, matched: matched.length, hidden: matched.length - shown.length, limit };
+}
+
 /** Commission row for a cashier name (case-insensitive), or null. NO_CASHIER never earns. */
 export function commissionForCashier(rows = [], cashier = "") {
   if (!cashier || cashier === NO_CASHIER) return null;

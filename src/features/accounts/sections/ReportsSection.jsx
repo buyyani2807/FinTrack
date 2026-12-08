@@ -23,6 +23,8 @@ import { BalanceSheetReport } from "./reports/BalanceSheetReport.jsx";
 import { DayBookReport } from "./reports/DayBookReport.jsx";
 import { DateSortedVoucherTable } from "./reports/DateSortedVoucherTable.jsx";
 import { SalesCashierReport } from "./reports/SalesCashierReport.jsx";
+import { quickReportPeriods } from "../model/reportQuickPeriods.js";
+import { todayIso } from "../../../lib/dates.js";
 import { GstReport } from "./reports/GstReport.jsx";
 import { Gstr2Report } from "./reports/Gstr2Report.jsx";
 import { LedgerReport } from "./reports/LedgerReport.jsx";
@@ -98,7 +100,14 @@ export function ReportsSection({
   return (
     <div className="acc-panel">
       {reportTab !== "purchase_match" && <>
-        <ReportRangeBar fy={fy} lastFy={lastFy} from={rangeFrom} to={rangeTo} onChange={setReportRange} />
+        <ReportRangeBar
+          fy={fy}
+          lastFy={lastFy}
+          from={rangeFrom}
+          to={rangeTo}
+          onChange={setReportRange}
+          extraPeriods={reportTab === "sales" ? quickReportPeriods(todayIso()) : []}
+        />
         <ReportActions exportReport={exportReport} />
       </>}
       {showTrial && (

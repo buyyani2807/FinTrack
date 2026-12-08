@@ -124,3 +124,16 @@ test("item form commission validation and save shape", () => {
   assert.equal(form.commissionValue, "2");
   assert.deepEqual(itemCommissionOf(form), itemCommissionOf(items[1]));
 });
+
+test("big item list: top 15 by commission, search, show all", async () => {
+  const { commissionItemsShown } = await import("../src/features/accounts/model/cashierCommission.js");
+  const many = Array.from({ length: 40 }, (_, i) => ({ itemName: i === 39 ? "Basmati Rice" : `Item ${i}`, commission: 40 - i }));
+  const top = commissionItemsShown(many);
+  assert.equal(top.items.length, 15);
+  assert.equal(top.hidden, 25);
+  assert.equal(top.items[0].itemName, "Item 0");
+  const found = commissionItemsShown(many, { search: "basmati" });
+  assert.deepEqual(found.items.map(item => item.itemName), ["Basmati Rice"]);
+  assert.equal(found.hidden, 0);
+  assert.equal(commissionItemsShown(many, { showAll: true }).items.length, 40);
+});

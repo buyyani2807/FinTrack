@@ -80,14 +80,18 @@ export function AccOverviewContextBar({ fy, lastFy, from, to, onChange, equation
     </section>
   );
 }
-export function ReportRangeBar({ fy, lastFy, from, to, onChange }) {
+/** extraPeriods: optional short periods before the years, e.g. Today / This week ({ id, label, from, to }). */
+export function ReportRangeBar({ fy, lastFy, from, to, onChange, extraPeriods = [] }) {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
   const thisFy = from === fy.from && to === fy.to;
   const prevFy = from === lastFy.from && to === lastFy.to;
-  const mode = customOpen || (!thisFy && !prevFy) ? "custom" : thisFy ? "this" : "last";
+  const extra = (extraPeriods || []).find(period => period.from === from && period.to === to);
+  const mode = customOpen ? "custom" : extra ? extra.id : thisFy ? "this" : prevFy ? "last" : "custom";
   const setMode = id => {
     setCustomOpen(id === "custom");
+    const period = (extraPeriods || []).find(row => row.id === id);
+    if (period) onChange(period.from, period.to);
     if (id === "this") onChange(fy.from, fy.to);
     if (id === "last") onChange(lastFy.from, lastFy.to);
   };
@@ -101,7 +105,12 @@ export function ReportRangeBar({ fy, lastFy, from, to, onChange }) {
           <SegmentedControl
             label="Report period"
             className="acc-range-quick"
-            options={[{ id: "this", label: fy.label }, { id: "last", label: lastFy.label }, { id: "custom", label: "Custom" }]}
+            options={[
+              ...(extraPeriods || []).map(period => ({ id: period.id, label: period.label })),
+              { id: "this", label: fy.label },
+              { id: "last", label: lastFy.label },
+              { id: "custom", label: "Custom" },
+            ]}
             value={mode}
             onChange={setMode}
           />

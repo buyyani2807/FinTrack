@@ -1,14 +1,18 @@
-import { AccTable, DateSortTh } from "../../components/AccUi.jsx";
+import { AccPager, AccTable, DateSortTh } from "../../components/AccUi.jsx";
+import { usePagedList } from "../../model/usePagedList.js";
 import { money } from "../../accountsFormat.js";
 import { useDateSort } from "../../model/useDateSort.js";
 import { VoucherNumberLink } from "../../components/SalesInvoiceActions.jsx";
 import { formatIstTime } from "../../../../lib/dates.js";
 import { rowInstant } from "../../model/dateSort.js";
 
-/** Sales / Purchases report table with clickable date sort (latest first by default). */
+/** Sales / Purchases report table with clickable date sort (latest first by default), 50 a page. */
 export function DateSortedVoucherTable({ rows, voucherType, empty, onViewDocument, canEditBill = null, onEditBill = null }) {
   const { sorted, direction, toggle } = useDateSort(rows, "date");
+  // A busy shop bills hundreds a day: page the list so the report stays quick.
+  const paged = usePagedList(sorted, `${rows.length}|${rows[0]?.id || ""}|${direction}`);
   return (
+    <>
     <AccTable
       columns={[
         { label: <DateSortTh label="Date" direction={direction} onToggle={toggle} /> },
@@ -19,7 +23,7 @@ export function DateSortedVoucherTable({ rows, voucherType, empty, onViewDocumen
       ]}
       empty={!rows.length && empty}
     >
-      {sorted.map(row => {
+      {paged.items.map(row => {
         const time = formatIstTime(rowInstant(row));
         return (
           <tr key={row.id}>
@@ -45,5 +49,7 @@ export function DateSortedVoucherTable({ rows, voucherType, empty, onViewDocumen
         );
       })}
     </AccTable>
+    <AccPager page={paged.page} pages={paged.pages} total={paged.total} from={paged.from} to={paged.to} onPage={paged.setPage} noun={voucherType === "purchase" ? "purchases" : "bills"} />
+    </>
   );
 }

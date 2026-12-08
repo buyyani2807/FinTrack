@@ -94,6 +94,7 @@ export function SalesCashierReport({
           </div>
           {showCommission ? (
             <CashierCommissionPanel
+              key={cashier || "all"}
               rows={commissionRows}
               chosen={cashier && cashier !== NO_CASHIER ? chosenCommission || { cashier: chosen?.cashier || cashier, items: [], bills: 0, returns: 0, saleValue: 0, commission: 0, uncommissionedValue: 0 } : null}
               range={range}

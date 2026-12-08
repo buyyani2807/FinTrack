@@ -8682,3 +8682,4 @@
 
 /* Setup › Accounts logins: "Show logins of all companies" */
 .accounts-inline-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.acc-commission-search { max-width: 280px; }
