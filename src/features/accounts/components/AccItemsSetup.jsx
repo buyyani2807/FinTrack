@@ -23,6 +23,7 @@ export function AccItemsSetup({
   saving = false,
   companyName = "",
   industry = "",
+  canSetCommission = false,
   onSaveItem,
   onDeleteItem,
   onSetItemActive,
@@ -198,6 +199,7 @@ export function AccItemsSetup({
           industry={industry}
           items={items}
           onEditItem={openEdit}
+          canSetCommission={canSetCommission}
         />
       )}
 

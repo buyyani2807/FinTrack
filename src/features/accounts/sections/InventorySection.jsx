@@ -17,6 +17,8 @@ export function InventorySection({
   vouchers,
   run,
   saveItemRecord,
+  canSetCommission = false,
+  canManageCommission = false,
   token,
   costLines,
   tab,
@@ -36,6 +38,7 @@ export function InventorySection({
         canEdit={canWrite}
         inventorySettings={inventorySettings}
         onSaveInventorySettings={saveStockRules}
+        canManageCommission={canManageCommission}
         onImportItems={importItems}
         onApplyCount={applyPhysicalCount}
         tab={tab}
@@ -53,6 +56,7 @@ export function InventorySection({
           saving={saving}
           companyName={companyName}
           industry={industry}
+          canSetCommission={canSetCommission}
           onSaveItem={form => run(() => saveItemRecord(form), form.id ? "Item updated." : "Item created.")}
           onDeleteItem={item => run(() => deleteItem(token, item.id), "Item deleted.")}
           onSetItemActive={(id, active) => run(() => setItemActive(token, id, active), active ? "Item reactivated." : "Item deactivated.")}

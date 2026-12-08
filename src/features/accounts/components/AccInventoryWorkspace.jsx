@@ -39,6 +39,7 @@ export function AccInventoryWorkspace({
   itemsSetup = null,
   inventorySettings = { available: false, allowNegativeStock: false },
   onSaveInventorySettings,
+  canManageCommission = false,
   onImportItems,
   onApplyCount,
   tab: routeTab = null,
@@ -294,6 +295,7 @@ export function AccInventoryWorkspace({
         saving={saving}
         canEdit={canEdit}
         onSaveInventorySettings={onSaveInventorySettings}
+        canManageCommission={canManageCommission}
       />}
     </section>
   );

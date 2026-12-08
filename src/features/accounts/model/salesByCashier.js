@@ -1,4 +1,4 @@
-import { roundMoney } from "./accountingModel.js";
+import { isReversed, roundMoney } from "./accountingModel.js";
 import { counterTenderFromVoucher } from "./counterDayReport.js";
 
 /** Filter value for sales with no cashier recorded (Accounts invoices, older Counter bills). */
@@ -23,10 +23,13 @@ export function filterSalesByCashier(rows = [], cashier = "") {
 /**
  * Totals per cashier: bills, sales, and how it was paid. Cash / UPI / card come from the bill's
  * ledger lines (same as the Counter day report); the rest of the bill is khata / credit.
+ * Voided bills and their reversal entries are left out.
  */
 export function salesByCashier(accounts = [], rows = []) {
   const groups = new Map();
   for (const row of rows || []) {
+    // A voided bill stays in the books as "reversed" next to its reversal entry; neither is a sale.
+    if (isReversed(row) || row.sourceType === "reversal") continue;
     const name = cashierFromNarration(row.narration);
     const key = name ? cashierKey(name) : NO_CASHIER;
     const total = roundMoney(Number(row.debit ?? 0) || (row.lines || []).reduce((sum, line) => sum + Number(line.debit || 0), 0));

@@ -5,6 +5,7 @@ import { Select } from "../../../../components/Select.jsx";
 import { CounterCameraScanner } from "../CounterCameraScanner.jsx";
 import { cameraScanSupported } from "../../model/cameraScan.js";
 import {
+  COMMISSION_TYPES,
   ITEM_TYPES,
   PACK_CONTAINS_UNITS,
   canSetPackContains,
@@ -41,6 +42,7 @@ export function ItemFormDialog({
   industry = "",
   items = [],
   onEditItem = null,
+  canSetCommission = false,
 }) {
   const suggestion = suggestHsn(form.name);
   const suggestionDiffers = suggestion && (String(form.hsnSac || "") !== suggestion.hsn || Number(form.gstRate) !== suggestion.rate);
@@ -189,6 +191,44 @@ export function ItemFormDialog({
         {!isService && <Field label="Purchase price"><input type="number" min="0" step="0.01" value={form.purchasePrice} onChange={event => setForm(current => ({ ...current, purchasePrice: event.target.value }))} /></Field>}
         <Field label="GST %"><input type="number" min="0" max="100" step="0.01" value={form.gstRate} onChange={event => setForm(current => ({ ...current, gstRate: event.target.value }))} /></Field>
         <Field label="HSN / SAC"><input value={form.hsnSac} onChange={event => setForm(current => ({ ...current, hsnSac: event.target.value }))} /></Field>
+        {canSetCommission ? (
+          <>
+            <Field label="Cashier commission">
+              <Select
+                aria-label="Cashier commission type"
+                value={form.commissionType || ""}
+                onChange={event => setForm(current => ({
+                  ...current,
+                  commissionType: event.target.value,
+                  commissionValue: event.target.value ? current.commissionValue : "",
+                }))}
+              >
+                {COMMISSION_TYPES.map(type => <option key={type.id || "none"} value={type.id}>{type.label}</option>)}
+              </Select>
+            </Field>
+            {form.commissionType ? (
+              <Field label={form.commissionType === "percent" ? "Commission %" : `Commission ₹ per ${form.unit || "unit"}`}>
+                <input
+                  type="number"
+                  min="0"
+                  max={form.commissionType === "percent" ? "100" : undefined}
+                  step="0.01"
+                  value={form.commissionValue ?? ""}
+                  placeholder={form.commissionType === "percent" ? "e.g. 2" : "e.g. 5"}
+                  onChange={event => setForm(current => ({ ...current, commissionValue: event.target.value }))}
+                />
+              </Field>
+            ) : null}
+            {form.commissionType ? (
+              <p className="small span">
+                {form.commissionType === "percent"
+                  ? `The cashier earns ${form.commissionValue || "…"}% of this item's sale value (after discount, before GST) on every bill they make.`
+                  : `The cashier earns ₹${form.commissionValue || "…"} for every ${form.unit || "unit"} of this item they sell.`}
+                {" "}Changing it later applies to new bills only.
+              </p>
+            ) : null}
+          </>
+        ) : null}
         {form.itemType === "product" && <>
           <Field label="Batch no."><input value={form.batchNo || ""} onChange={event => setForm(current => ({ ...current, batchNo: event.target.value }))} placeholder="Optional" /></Field>
           <Field label="Expiry date"><input type="date" value={form.expiryDate || ""} onChange={event => setForm(current => ({ ...current, expiryDate: event.target.value }))} /></Field>

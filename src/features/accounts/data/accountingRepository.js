@@ -809,6 +809,8 @@ const mapItem = row => ({
   reorderLevel: Number(row.reorder_level || 0),
   packContainsQty: row.pack_contains_qty == null || row.pack_contains_qty === "" ? null : Number(row.pack_contains_qty),
   packContainsUnit: row.pack_contains_unit || "",
+  commissionType: row.commission_type === "percent" || row.commission_type === "fixed" ? row.commission_type : "",
+  commissionValue: row.commission_value == null || row.commission_value === "" ? null : Number(row.commission_value),
   isActive: row.is_active !== false,
 });
 
@@ -832,6 +834,9 @@ const mapVoucherItemLine = row => ({
   sgstAmount: Number(row.sgst_amount || 0),
   igstAmount: Number(row.igst_amount || 0),
   sourceDocumentLineId: row.source_document_line_id || null,
+  // Rate copied when the bill was saved: "percent" | "fixed" | "none"; null = saved before migration 161.
+  commissionType: row.commission_type || null,
+  commissionValue: row.commission_value == null || row.commission_value === "" ? null : Number(row.commission_value),
 });
 
 const mapStockMovement = row => ({
@@ -866,7 +871,7 @@ const ITEM_COLUMNS_CORE = `${ITEM_COLUMNS},opening_rate,brand,barcode,batch_no,e
 const ITEM_COLUMNS_FULL = `${ITEM_COLUMNS_CORE},pack_contains_qty,pack_contains_unit`;
 const itemsPath = columns => `/rest/v1/acc_items?select=${columns}&order=name.asc,id.asc${companyEq()}`;
 
-export const loadItems = token => wrap(
+const loadItemsWithoutCommission = token => (
   pagedQuery(itemsPath(ITEM_COLUMNS_FULL), token)
     .catch(err => {
       const message = String(err?.message || "");
@@ -916,6 +921,15 @@ export const loadItems = token => wrap(
       if (/opening_rate/i.test(message)) return pagedQuery(itemsPath(ITEM_COLUMNS), token);
       throw err;
     })
+);
+
+// Commission columns arrive with migration 161; older databases load items without them.
+export const loadItems = token => wrap(
+  pagedQuery(itemsPath(`${ITEM_COLUMNS_FULL},commission_type,commission_value`), token)
+    .catch(err => {
+      if (!/commission_/i.test(String(err?.message || ""))) throw err;
+      return loadItemsWithoutCommission(token);
+    })
     .then(rows => (rows || []).map(mapItem)),
 );
 
@@ -932,12 +946,47 @@ export const setItemOpeningRate = (token, itemId, openingRate) =>
     input_opening_rate: openingRate === "" || openingRate === null || openingRate === undefined ? null : Number(openingRate),
   }, token).catch(err => { throw migration080Error(err); });
 
+/** Owner only. type "percent" | "fixed" | "" (no commission). */
+export const setItemCommission = (token, itemId, { type = "", value = null } = {}) =>
+  accRpc("acc_set_item_commission", {
+    input_item_id: itemId,
+    input_commission_type: type === "percent" || type === "fixed" ? type : null,
+    input_commission_value: type === "percent" || type === "fixed" ? Number(value) : null,
+  }, token).catch(err => {
+    if (!isMissing(err)) throw err;
+    const error = new Error("Run migration 161_item_cashier_commission.sql in the Supabase SQL editor to enable cashier commission on items.");
+    error.code = "MIGRATION_REQUIRED";
+    error.cause = err;
+    throw error;
+  });
+
+const inventorySettingsPath = columns => `/rest/v1/acc_inventory_settings?select=${columns}${companyEq()}&limit=1`;
+
+// cashier_commission_enabled arrives with migration 161; older databases report it unavailable.
 export const loadInventorySettings = token =>
-  ignoreMissing(accQuery(`/rest/v1/acc_inventory_settings?select=allow_negative_stock${companyEq()}&limit=1`, token))
-    .then(rows => ({
+  ignoreMissing(accQuery(inventorySettingsPath("allow_negative_stock,cashier_commission_enabled"), token))
+    .then(rows => ({ rows, commissionAvailable: true }))
+    .catch(err => {
+      if (!/cashier_commission_enabled/i.test(String(err?.message || ""))) throw err;
+      return ignoreMissing(accQuery(inventorySettingsPath("allow_negative_stock"), token))
+        .then(rows => ({ rows, commissionAvailable: false }));
+    })
+    .then(({ rows, commissionAvailable }) => ({
       available: rows !== null,
       allowNegativeStock: Boolean(rows?.[0]?.allow_negative_stock),
+      commissionAvailable: rows !== null && commissionAvailable,
+      cashierCommission: Boolean(rows?.[0]?.cashier_commission_enabled),
     }));
+
+/** Owner only: per-company switch for cashier commission per item (migration 161). */
+export const saveCashierCommissionEnabled = (token, enabled) =>
+  accRpc("acc_set_cashier_commission_enabled", { input_enabled: Boolean(enabled) }, token).catch(err => {
+    if (!isMissing(err)) throw err;
+    const error = new Error("Run migration 161_item_cashier_commission.sql in the Supabase SQL editor to enable cashier commission.");
+    error.code = "MIGRATION_REQUIRED";
+    error.cause = err;
+    throw error;
+  });
 
 export const saveInventorySettings = (token, { allowNegativeStock }) =>
   accRpc("acc_save_inventory_settings", { input_allow_negative_stock: Boolean(allowNegativeStock) }, token)
@@ -947,7 +996,12 @@ const VOUCHER_ITEM_LINE_COLUMNS = "id,voucher_id,line_no,item_id,item_name,item_
 const voucherItemLinesPath = columns => `/rest/v1/acc_voucher_item_lines?select=${columns}&order=line_no.asc${companyEq()}`;
 
 export const loadVoucherItemLines = token => wrap(
-  pagedQuery(voucherItemLinesPath(`${VOUCHER_ITEM_LINE_COLUMNS},discount_amount,source_document_line_id`), token)
+  pagedQuery(voucherItemLinesPath(`${VOUCHER_ITEM_LINE_COLUMNS},discount_amount,source_document_line_id,commission_type,commission_value`), token)
+    .catch(err => {
+      // Commission rate copied onto each bill line arrives with migration 161.
+      if (!/commission_/i.test(String(err?.message || ""))) throw err;
+      return pagedQuery(voucherItemLinesPath(`${VOUCHER_ITEM_LINE_COLUMNS},discount_amount,source_document_line_id`), token);
+    })
     .catch(err => {
       if (!/source_document_line_id/i.test(String(err?.message || ""))) throw err;
       return pagedQuery(voucherItemLinesPath(`${VOUCHER_ITEM_LINE_COLUMNS},discount_amount`), token);

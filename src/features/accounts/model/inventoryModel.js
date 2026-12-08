@@ -164,6 +164,8 @@ export const emptyItemForm = () => ({
   reorderLevel: "0",
   packContainsQty: "",
   packContainsUnit: "",
+  commissionType: "",
+  commissionValue: "",
   isActive: true,
 });
 
@@ -192,6 +194,8 @@ export function itemToForm(item = {}, patch = {}) {
     reorderLevel: String(item.reorderLevel ?? "0"),
     packContainsQty: item.packContainsQty == null || item.packContainsQty === "" ? "" : String(item.packContainsQty),
     packContainsUnit: item.packContainsUnit || "",
+    commissionType: item.commissionType === "percent" || item.commissionType === "fixed" ? item.commissionType : "",
+    commissionValue: item.commissionValue == null ? "" : String(item.commissionValue),
     isActive: item.isActive !== false,
     ...patch,
   };
@@ -387,6 +391,34 @@ export function parseLineDiscount(input, grossAmount) {
   return Number.isFinite(value) ? roundMoney(value) : Number.NaN;
 }
 
+export const COMMISSION_TYPES = [
+  { id: "", label: "No commission" },
+  { id: "percent", label: "% of sale value" },
+  { id: "fixed", label: "Fixed ₹ per unit" },
+];
+
+/** Cashier commission on an item: "" (none), percent (0–100] or fixed amount per unit (> 0). */
+export function validateItemCommission(form = {}) {
+  const type = form.commissionType || "";
+  if (!type) return "";
+  if (type !== "percent" && type !== "fixed") return "Choose a commission type.";
+  const text = String(form.commissionValue ?? "").trim();
+  const value = Number(text);
+  if (!text || !Number.isFinite(value) || value <= 0) {
+    return type === "percent" ? "Enter the commission percent (more than 0), or choose No commission." : "Enter the commission amount per unit (more than 0), or choose No commission.";
+  }
+  if (type === "percent" && value > 100) return "Commission percent cannot be more than 100.";
+  return "";
+}
+
+/** The commission saved on an item, in the shape the save call takes. */
+export function itemCommissionOf(itemOrForm = {}) {
+  const type = itemOrForm.commissionType === "percent" || itemOrForm.commissionType === "fixed" ? itemOrForm.commissionType : "";
+  const raw = itemOrForm.commissionValue;
+  const value = type && raw !== "" && raw != null ? Math.round(Number(raw) * 10000) / 10000 : null;
+  return { type: value > 0 ? type : "", value: value > 0 ? value : null };
+}
+
 export function validateItemForm(form = {}) {
   if (!String(form.name || "").trim()) return "Item name is required.";
   // Barcoded shop goods only have a barcode; loose / unbranded goods only have an SKU. Either works.
@@ -397,6 +429,8 @@ export function validateItemForm(form = {}) {
   if (!ITEM_UNITS.includes(form.unit) && !String(form.unit || "").trim()) return "Unit is required.";
   if (Number(form.sellingPrice || 0) < 0 || Number(form.purchasePrice || 0) < 0) return "Prices cannot be negative.";
   if (Number(form.gstRate || 0) < 0 || Number(form.gstRate || 0) > 100) return "GST rate must be between 0 and 100.";
+  const commissionMessage = validateItemCommission(form);
+  if (commissionMessage) return commissionMessage;
   if (form.itemType === "product" && !isValidQuantityInput(form.openingStock, form.unit)) {
     return allowsFractionalQuantity(form.unit)
       ? "Opening stock must be zero or more (up to 3 decimals)."

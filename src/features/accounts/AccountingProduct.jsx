@@ -33,6 +33,8 @@ import {
   loadRecurringTemplates,
   markRecurringRun,
   setItemOpeningRate,
+  setItemCommission,
+  saveCashierCommissionEnabled,
   loadInventorySettings,
   saveInventorySettings,
   DEFAULT_DOCUMENT_SETTINGS,
@@ -131,6 +133,7 @@ import { expenseBreakdown, monthlyIncomeExpense } from "./model/accountsCharts.j
 import { isEmployeeParty, partyHasTradeProfile, partyProfile } from "./model/partyProfile.js";
 import {
   expiredStockReport,
+  itemCommissionOf,
   itemToForm,
   itemPurchasesReport,
   itemSalesReport,
@@ -250,7 +253,7 @@ export function AccountsModule({ token, close, onOpenCashbook, logout, workspace
   const [collectionRoutes, setCollectionRoutes] = useState(cached?.collectionRoutes ?? null);
   const [documentPrefill, setDocumentPrefill] = useState(null);
   const [gstFrequencyState, setGstFrequencyState] = useState(null);
-  const [inventorySettings, setInventorySettings] = useState({ available: false, allowNegativeStock: false });
+  const [inventorySettings, setInventorySettings] = useState({ available: false, allowNegativeStock: false, commissionAvailable: false, cashierCommission: false });
   const [audit, setAudit] = useState([]);
   const [locks, setLocks] = useState([]);
   const [statements, setStatements] = useState([]);
@@ -495,6 +498,8 @@ export function AccountsModule({ token, close, onOpenCashbook, logout, workspace
     ? canCounterWrite(accountsAccessRole)
     : canCounterWrite(accountsAccessRole) || accountsAccessRole === "owner";
   const canAdmin = workspace?.role !== "accounts" && accountsAccessRole === "owner";
+  // Cashier commission per item is optional: shown only when the owner has switched it on.
+  const commissionOn = canAdmin && Boolean(inventorySettings.commissionAvailable && inventorySettings.cashierCommission);
   const cashierMode = isCashierRole(accountsAccessRole);
   const cashierNav = cashierMode || accountsRolePending;
   const canManageCounter = canCounterManage(accountsAccessRole) || (workspace?.role !== "accounts" && accountsAccessRole === "owner");
@@ -706,7 +711,8 @@ export function AccountsModule({ token, close, onOpenCashbook, logout, workspace
   }, [token, activeCompanyId, migrationRequired, section]);
 
   useEffect(() => {
-    if (!token || migrationRequired || section !== "inventory") return undefined;
+    // Reports need it too: the cashier commission switch decides whether commission is shown.
+    if (!token || migrationRequired || (section !== "inventory" && section !== "reports")) return undefined;
     let cancelled = false;
     loadInventorySettings(token)
       .then(next => { if (!cancelled) setInventorySettings(next); })
@@ -1233,6 +1239,11 @@ export function AccountsModule({ token, close, onOpenCashbook, logout, workspace
   const saveItemRecord = async form => {
     const savedId = await upsertItem(token, form);
     const itemId = form.id || savedId;
+    if (commissionOn && typeof itemId === "string") {
+      const before = itemCommissionOf(items.find(item => item.id === itemId) || {});
+      const after = itemCommissionOf(form);
+      if (before.type !== after.type || before.value !== after.value) await setItemCommission(token, itemId, after);
+    }
     if (form.itemType !== "product" || typeof itemId !== "string") return;
     const previous = items.find(item => item.id === itemId)?.openingRate ?? null;
     const next = String(form.openingRate ?? "").trim() === "" ? null : Number(form.openingRate);
@@ -1347,8 +1358,33 @@ export function AccountsModule({ token, close, onOpenCashbook, logout, workspace
     if (created.length) setStockMovements(current => [...created, ...current]);
   }, `${variances.length} stock adjustment${variances.length === 1 ? "" : "s"} posted from the physical count.`);
 
+  // Optional per-company feature, off by default; owner only.
+  const saveCommissionSwitch = async enabled => {
+    const next = Boolean(enabled);
+    const previous = inventorySettings.cashierCommission;
+    const outcome = await submitLock.run(async () => {
+      setSaving(true);
+      setError("");
+      setNotice("");
+      setInventorySettings(current => ({ ...current, cashierCommission: next }));
+      try {
+        await saveCashierCommissionEnabled(token, next);
+        setNotice(next
+          ? "Cashier commission is on. Set a commission on each item under Items › Edit."
+          : "Cashier commission is off. Rates already set are kept and hidden.");
+      } catch (err) {
+        setInventorySettings(current => ({ ...current, cashierCommission: previous }));
+        setError(err.message || "Could not save the cashier commission setting.");
+      } finally {
+        setSaving(false);
+      }
+    });
+    return !outcome.skipped;
+  };
+
   // Settings-only write — do not call run()/refresh(); reloading all books made the toggle feel stuck.
   const saveStockRules = async payload => {
+    if (payload && "cashierCommission" in payload) return saveCommissionSwitch(payload.cashierCommission);
     const nextAllow = Boolean(payload.allowNegativeStock);
     const previous = inventorySettings.allowNegativeStock;
     const outcome = await submitLock.run(async () => {
@@ -3157,6 +3193,8 @@ const openVoucher = () => {
           vouchers={vouchers}
           run={run}
           saveItemRecord={saveItemRecord}
+          canSetCommission={commissionOn}
+          canManageCommission={canAdmin}
           token={token}
           costLines={costLines}
           companyName={activeCompany?.name || settings?.companyName || ""}
@@ -3260,6 +3298,7 @@ const openVoucher = () => {
           itemCategories={itemCategories}
           costLines={costLines}
           accountsRole={accountsAccessRole}
+          canSeeCommission={commissionOn}
           onItemProfitExport={setItemProfitExport}
           activeCompany={activeCompany}
           workspace={workspace}

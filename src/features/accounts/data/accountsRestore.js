@@ -9,6 +9,7 @@ import {
   saveAccountingSettings,
   saveGstSettings,
   setActiveAccountsCompanyId,
+  setItemCommission,
   updateChartAccount,
   upsertItem,
   upsertItemCategory,
@@ -130,6 +131,12 @@ export async function restoreAccountsCompanyBackup(token, rawBackup, {
       isActive: item.isActive !== false,
     });
     itemMap.set(item.id, id);
+    if ((item.commissionType === "percent" || item.commissionType === "fixed") && Number(item.commissionValue) > 0) {
+      // Cashier commission (migration 161). A database without it restores the item without commission.
+      await setItemCommission(token, id, { type: item.commissionType, value: item.commissionValue }).catch(err => {
+        if (err?.code !== "MIGRATION_REQUIRED") throw err;
+      });
+    }
   }
 
   const vouchers = [...(backup.vouchers || [])].sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));

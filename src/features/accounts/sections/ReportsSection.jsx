@@ -70,6 +70,7 @@ export function ReportsSection({
   itemCategories = [],
   costLines = null,
   accountsRole = null,
+  canSeeCommission = false,
   onItemProfitExport,
   settings,
   voucherItemLines,
@@ -180,6 +181,10 @@ export function ReportsSection({
             onViewDocument={onViewDocument}
             canEditBill={canEditBill}
             onEditBill={onEditBill}
+            showCommission={canSeeCommission}
+            vouchers={vouchers}
+            voucherItemLines={voucherItemLines}
+            items={items}
           />
         </>
       )}
