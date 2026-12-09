@@ -42,6 +42,39 @@
     <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png?v=4" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=4" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- Structured data: tells Google "MyFinTracker" is a brand/organization, not a misspelling of another name. -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://myfintracker.com/#organization",
+          "name": "MyFinTracker",
+          "alternateName": ["My FinTracker", "MyFintracker"],
+          "url": "https://myfintracker.com/",
+          "logo": "https://myfintracker.com/brand/myfintracker-mark.png",
+          "sameAs": []
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://myfintracker.com/#website",
+          "name": "MyFinTracker",
+          "url": "https://myfintracker.com/",
+          "publisher": { "@id": "https://myfintracker.com/#organization" }
+        },
+        {
+          "@type": "SoftwareApplication",
+          "name": "MyFinTracker",
+          "url": "https://myfintracker.com/",
+          "applicationCategory": "FinanceApplication",
+          "operatingSystem": "Web, Android, iOS",
+          "description": "Daily and monthly finance, chit funds, cashbook, GST-ready accounts and offline Counter POS billing for Indian finance businesses.",
+          "publisher": { "@id": "https://myfintracker.com/#organization" }
+        }
+      ]
+    }
+    </script>
     <title>MyFinTracker — Accounting and collections on your phone</title>
   </head>
   <body>
