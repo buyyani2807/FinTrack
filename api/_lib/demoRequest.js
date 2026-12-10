@@ -110,5 +110,6 @@ export async function handleDemoRequest(req, res, deps = { saveRequest, sendEmai
   if (!saved.ok && !emailed.ok) {
     return res.status(502).json({ error: "We couldn't send your request just now. Please try again, or email support@myfintracker.com." });
   }
-  return res.status(200).json({ ok: true });
+  // emailed tells support (and the browser's network tab) whether the email went out.
+  return res.status(200).json({ ok: true, emailed: emailed.ok });
 }
