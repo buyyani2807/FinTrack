@@ -69,6 +69,13 @@ const checks = [
     hint: "Must match Supabase app.fintrack_signup_invite_code when server invite is set",
   },
   {
+    key: "RESEND_API_KEY",
+    required: false,
+    scope: "Production + Preview (server only)",
+    validate: v => !v || v.startsWith("re_"),
+    hint: "Resend → API Keys (Sending access). Without it /contact demo requests are only saved, not emailed",
+  },
+  {
     key: "VITE_SENTRY_DSN",
     required: false,
     scope: "Optional error tracking",

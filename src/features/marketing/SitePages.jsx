@@ -274,23 +274,48 @@ export function TermsPage() {
 }
 
 export function ContactPage() {
-  const [sent, setSent] = useState(false);
+  const [status, setStatus] = useState("idle"); // idle | sending | sent | error
+  const [error, setError] = useState("");
+  async function submit(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    setStatus("sending");
+    setError("");
+    try {
+      const response = await fetch("/api/contact/demo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.fromEntries(new FormData(form))),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || "We couldn't send your request just now.");
+      form.reset();
+      setStatus("sent");
+    } catch (err) {
+      setError(err.message || "We couldn't send your request just now.");
+      setStatus("error");
+    }
+  }
   return <RevealProvider intent="content"><section className="mkt-section">
     <PageTitle title="Contact MyFinTracker" />
     <Reveal>
       <p className="mkt-kicker" style={{ color: "var(--mkt-accent)" }}>Contact</p>
       <h1>Request a demo.</h1>
-      <p className="mkt-lead">Tell us the business and what you want to see. This local preview keeps the note on the page only. It does not email anyone and it does not create an account.</p>
+      <p className="mkt-lead">Tell us about your business and what you want to see. We'll call you back to set up a time.</p>
     </Reveal>
     <Reveal className="mkt-detail mkt-contact-detail">
-      <form className="mkt-card mkt-form" onSubmit={event => { event.preventDefault(); setSent(true); }}>
-        <label>Your name<input name="name" required autoComplete="name" /></label>
-        <label>Business<input name="business" required autoComplete="organization" /></label>
-        <label>Phone<input name="phone" required autoComplete="tel" inputMode="tel" /></label>
-        <label>What should the demo cover?<textarea name="message" required rows={4} /></label>
-        <button className="mkt-btn primary" type="submit">Save this request on this page</button>
-        {sent && <p className="mkt-note" role="status">Saved on this screen only. Nothing was sent, and the note is gone if you leave the page.</p>}
-      </form>
+      {status === "sent"
+        ? <div className="mkt-card mkt-form" role="status"><h2>Thanks, we've got your request.</h2><p>We'll call you on the number you gave to set up a time. Questions before then? Email <a href="mailto:support@myfintracker.com">support@myfintracker.com</a>.</p><div className="mkt-cta-row"><button className="mkt-btn" type="button" onClick={() => setStatus("idle")}>Send another request</button></div></div>
+        : <form className="mkt-card mkt-form" onSubmit={submit}>
+          <label>Your name<input name="name" required maxLength={80} autoComplete="name" /></label>
+          <label>Business<input name="business" required maxLength={120} autoComplete="organization" /></label>
+          <label>Phone<input name="phone" required maxLength={20} autoComplete="tel" inputMode="tel" type="tel" /></label>
+          <label>Email (optional)<input name="email" type="email" maxLength={120} autoComplete="email" /></label>
+          <label>What should the demo cover?<textarea name="message" required maxLength={2000} rows={4} /></label>
+          <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" style={{ position: "absolute", left: "-9999px", width: 1, height: 1, opacity: 0 }} />
+          <button className="mkt-btn primary" type="submit" disabled={status === "sending"}>{status === "sending" ? "Sending…" : "Request demo"}</button>
+          {status === "error" && <p className="mkt-note" role="alert">{error}</p>}
+        </form>}
       <article className="mkt-card">
         <h2>Prefer to sign in?</h2>
         <p>Login opens the existing MyFinTracker authentication screen, including financier, collection agent, customer, and chit member.</p>

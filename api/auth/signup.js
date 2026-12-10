@@ -2,6 +2,7 @@
 import { setRefreshCookie } from "../_lib/authCookies.js";
 import { CLEARED_PENDING_WORKSPACE, confirmationRedirect, pendingWorkspaceMetadata, signupOutcome } from "../_lib/signupConfirmation.js";
 import { deleteAuthUser, provisionWorkspace, signupGrant, updateUserMetadata } from "../_lib/supabaseAuth.js";
+import { handleDemoRequest } from "../_lib/demoRequest.js";
 
 const supabaseUrl = process.env.VITE_SUPABASE_URL;
 const anonKey = process.env.VITE_SUPABASE_ANON_KEY;
@@ -17,6 +18,8 @@ function inviteOk(code) {
 }
 
 export default async function handler(req, res) {
+  // Hobby plan: /api/contact/demo is rewritten here (vercel.json) so the demo form needs no function of its own.
+  if (req.query?.demo) return handleDemoRequest(req, res);
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   let createdUserId = null;
   try {
