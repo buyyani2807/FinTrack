@@ -6,6 +6,7 @@ import marketingStyles from "./marketing.css?inline";
 import { BrandMark } from "../../components/BrandMark.jsx";
 import { OPEN_PRODUCT, PRODUCT_NAME } from "../../lib/brand.js";
 import { featurePath, marketingPaths } from "./paths.js";
+import { SITE_ORIGIN, seoForPath } from "./seoRoutes.js";
 
 const MODULE_ICONS = {
   home: House,
@@ -51,11 +52,28 @@ function Brand({ onClick }) {
   );
 }
 
+// Keep the canonical, description and share URL in step with the page on client-side navigation.
+// The build already writes these into each page's own HTML; this covers in-app clicks.
+function useSeoHead(pathname) {
+  useEffect(() => {
+    const seo = seoForPath(pathname);
+    const url = `${SITE_ORIGIN}${seo ? seo.path : pathname}`;
+    const set = (selector, attr, value) => { const el = document.head.querySelector(selector); if (el && value) el.setAttribute(attr, value); };
+    set('link[rel="canonical"]', "href", url);
+    set('meta[property="og:url"]', "content", url);
+    if (seo) {
+      set('meta[name="description"]', "content", seo.description);
+      set('meta[property="og:description"]', "content", seo.description);
+    }
+  }, [pathname]);
+}
+
 export function MarketingLayout() {
   const { signedIn = false } = useOutletContext() || {};
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const { pathname } = useLocation();
+  useSeoHead(pathname);
   const close = () => setOpen(false);
   useEffect(() => {
     if (!open) return undefined;
