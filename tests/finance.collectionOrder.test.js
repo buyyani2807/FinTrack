@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { byCollectionOrderThenName, mergeAccountOrder, reorderIds } from "../src/features/finance/model/collectionOrder.js";
+import { applyCollectionOrder, byCollectionOrderThenName, mergeAccountOrder, reorderIds } from "../src/features/finance/model/collectionOrder.js";
+import { edgeScrollStep } from "../src/features/finance/model/routeDrag.js";
 
 test("reorders ids without mutating the source list", () => {
   const ids = ["a", "b", "c"];
@@ -29,4 +30,17 @@ test("sorts by saved collection order then customer name", () => {
     { id: "c", customerName: "Chet", collectionOrder: 1 },
   ].sort(byCollectionOrderThenName);
   assert.deepEqual(rows.map(row => row.id), ["c", "a", "b"]);
+});
+
+test("a new order shows at once with the positions the server saves", () => {
+  const loans = [{ id: "a", collectionOrder: 1 }, { id: "b", collectionOrder: 2 }, { id: "other-branch", collectionOrder: 7 }];
+  const next = applyCollectionOrder(loans, ["b", "a"]);
+  assert.deepEqual(next.map(loan => loan.collectionOrder), [2, 1, 7]);
+  assert.equal(loans[0].collectionOrder, 1);
+});
+
+test("dragging near a screen edge scrolls, the middle does not", () => {
+  assert.ok(edgeScrollStep(10, 800) < 0);
+  assert.equal(edgeScrollStep(400, 800), 0);
+  assert.ok(edgeScrollStep(790, 800) > 0);
 });

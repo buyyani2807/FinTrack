@@ -2506,6 +2506,38 @@ button.accounts-balance-item:hover {
   background: color-mix(in srgb, var(--ft-primary) 7%, transparent);
 }
 
+.dashboard-finance-table tr[data-drop="before"] {
+  box-shadow: 0 -3px 0 var(--ft-primary);
+}
+
+.dashboard-finance-table tr[data-drop="after"] {
+  box-shadow: 0 3px 0 var(--ft-primary);
+}
+
+.collection-suggestions {
+  margin: 0 0 16px;
+}
+
+.collection-suggestions > summary {
+  background: var(--ft-surface);
+  border: 1px solid var(--ft-border);
+  border-radius: 12px;
+  cursor: pointer;
+  padding: 12px 16px;
+  font-weight: 600;
+}
+
+.collection-suggestions > summary span {
+  color: var(--ft-muted);
+  font-size: var(--ft-type-caption);
+  font-weight: 500;
+  margin-left: 6px;
+}
+
+.collection-suggestions[open] > summary {
+  margin-bottom: 12px;
+}
+
 .link-button {
   color: var(--ft-primary);
   cursor: pointer;

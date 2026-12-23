@@ -129,7 +129,7 @@ export function CollectionCopilotCard({ copilot }) {
           <h2>Who to collect first</h2>
           <p>
             {waiting
-              ? `Collect in this order. ${money(copilot.pending)} is still to collect${monthly ? " this month" : " today"}.`
+              ? `Suggested from payment history. Your route order below does not change. ${money(copilot.pending)} is still to collect${monthly ? " this month" : " today"}.`
               : `Nothing is waiting${monthly ? " this month" : " today"}.`}
           </p>
         </div>

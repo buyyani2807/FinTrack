@@ -7,6 +7,7 @@ import { byCollectionOrderThenName } from "../model/collectionOrder";
 import { dailyBalance, isDailyCollectionDueOn, loanBalance, monthlyBalance, monthlyCollectionDue, today } from "../model/loanState.js";
 import { paymentValue } from "../model/paymentFormat.js";
 import { receivedByMode } from "../model/paymentSplit.js";
+import { markDropTarget } from "../model/routeDrag.js";
 import { dailyLoansFinishedOn, paidOnDate } from "../model/reports.js";
 
 export function DashboardDragHandle({ index, customerName, loanId, startTouchDrag, moveTouchDrag, finishTouchDrag, cancelTouchDrag }) {
@@ -83,11 +84,16 @@ export function TodayCollectionRouteTable({
             draggable={canReorder}
             aria-grabbed={canReorder ? draggedId === loan.id : undefined}
             onDragStart={event => beginDrag(event, loan.id)}
-            onDragEnd={() => setDraggedId(null)}
-            onDragOver={event => canReorder && event.preventDefault()}
+            onDragEnd={() => { markDropTarget(null); setDraggedId(null); }}
+            onDragOver={event => {
+              if (!canReorder) return;
+              event.preventDefault();
+              markDropTarget(event.currentTarget);
+            }}
             onDrop={event => {
               if (!canReorder) return;
               event.preventDefault();
+              markDropTarget(null);
               onReorder?.(loan.id);
             }}
           >
@@ -181,5 +187,5 @@ export function TodayCollections({
   }, [kind]);
   // Embedded as a Daily / Monthly Finance tab, the module page supplies the frame (title, tabs); only the date line stays.
   const Wrapper = embedded ? "section" : "main";
-  return <Wrapper className={embedded ? "collection-shell collection-embedded" : "shell collection-shell"}>{embedded ? <p className="copy collection-date">{today()} · Customers due today and what has been collected.</p> : <><BackButton onClick={back} /><header className="top"><div><h1 className="title">Today’s collections</h1><p className="copy">{today()} · Daily collection and monthly-interest accounts.</p></div></header></>}<div className="collection-search"><input aria-label="Search customer" placeholder="Search by customer name, phone, or address" value={search} onChange={event => setSearch(event.target.value)} />{search && <Button onClick={() => setSearch("")}>Clear</Button>}</div><div className="collection-summary"><div><span>Collected today</span><strong>{collectedToday} / {dueAccountCount}</strong></div><div className="collection-received"><span>Received today</span><strong className="green">{money(receivedToday)}</strong>{receivedSplit.length > 0 && <div className="collection-mode-split" aria-label="Received today by payment mode">{receivedSplit.map(row => <span key={row.mode}><small>{row.label}</small><b>{money(row.amount)}</b></span>)}</div>}</div><div><span>{dueCardLabel}</span><strong className="gold">{money(expectedToday)}</strong></div></div><CollectionCopilotCard copilot={copilot} />{canReorder && (shownDailyLoans.length > 1 || shownMonthlyLoans.length > 1) && <p className="small dashboard-reorder-hint">Drag the handle to save your {kind} collection order. It is restored after refresh and sign-in.</p>}<div className="collection-section"><h2>Daily finance <span>{shownDailyLoans.length} shown</span></h2><TodayCollectionRouteTable rows={shownDailyLoans} sectionKind="daily" {...routeTableProps} /></div><div className="collection-section"><h2>Monthly finance <span>{shownMonthlyLoans.length} shown</span></h2><p className="copy">Monthly cards show interest that is still unpaid. A month already collected stays Collected.</p><TodayCollectionRouteTable rows={shownMonthlyLoans} sectionKind="monthly" {...routeTableProps} /></div></Wrapper>;
+  return <Wrapper className={embedded ? "collection-shell collection-embedded" : "shell collection-shell"}>{embedded ? <p className="copy collection-date">{today()} · Customers due today and what has been collected.</p> : <><BackButton onClick={back} /><header className="top"><div><h1 className="title">Today’s collections</h1><p className="copy">{today()} · Daily collection and monthly-interest accounts.</p></div></header></>}<div className="collection-search"><input aria-label="Search customer" placeholder="Search by customer name, phone, or address" value={search} onChange={event => setSearch(event.target.value)} />{search && <Button onClick={() => setSearch("")}>Clear</Button>}</div><div className="collection-summary"><div><span>Collected today</span><strong>{collectedToday} / {dueAccountCount}</strong></div><div className="collection-received"><span>Received today</span><strong className="green">{money(receivedToday)}</strong>{receivedSplit.length > 0 && <div className="collection-mode-split" aria-label="Received today by payment mode">{receivedSplit.map(row => <span key={row.mode}><small>{row.label}</small><b>{money(row.amount)}</b></span>)}</div>}</div><div><span>{dueCardLabel}</span><strong className="gold">{money(expectedToday)}</strong></div></div>{copilot?.ranked.length ? <details className="collection-suggestions"><summary>Who to collect first <span>{copilot.ranked.length} waiting</span></summary><CollectionCopilotCard copilot={copilot} /></details> : <CollectionCopilotCard copilot={copilot} />}{canReorder && (shownDailyLoans.length > 1 || shownMonthlyLoans.length > 1) && <p className="small dashboard-reorder-hint">Drag ↕ to put customers in your route order. The order is saved for you and your collection staff.</p>}<div className="collection-section"><h2>Daily finance <span>{shownDailyLoans.length} shown</span></h2><TodayCollectionRouteTable rows={shownDailyLoans} sectionKind="daily" {...routeTableProps} /></div><div className="collection-section"><h2>Monthly finance <span>{shownMonthlyLoans.length} shown</span></h2><p className="copy">Monthly cards show interest that is still unpaid. A month already collected stays Collected.</p><TodayCollectionRouteTable rows={shownMonthlyLoans} sectionKind="monthly" {...routeTableProps} /></div></Wrapper>;
 }

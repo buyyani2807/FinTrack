@@ -1,3 +1,4 @@
+import { applyCollectionOrder } from "../features/finance/model/collectionOrder.js";
 import { mergeAccountTransaction } from "../features/finance/model/paymentState.js";
 import { assignCollectionAgents, createCollectionAgent, createFinanceAccount, deleteFinanceAccount, deleteFinancePayment, enableCustomerPortal, loadCustomerKyc, loadManagedAgents, logReceiptActivity, recordPayment, resetCustomerPortalPin, saveCollectionOrder, saveCustomerKyc, setAccountStatus, updateCollectionAgent, updateFinanceAccount, updateFinancePayment, updatePaymentNotes } from "../lib/financeRepository";
 
@@ -46,7 +47,16 @@ export function useFinanceActions({ user, setLoans, refreshLoans }) {
   const changePaymentNotes = async (payment, notes) => { await updatePaymentNotes(user.authToken, payment.id, notes); await refreshLoans(); };
   const correctPayment = async payment => { await updateFinancePayment(user.authToken, payment); await refreshLoans(); };
   const removePayment = async payment => { await deleteFinancePayment(user.authToken, payment.id); await refreshLoans(); };
-  const changeCollectionOrder = async ids => { await saveCollectionOrder(user.authToken, ids); await refreshLoans(); };
+  // The row moves at once; if the save fails, the saved order is loaded back and the caller shows why.
+  const changeCollectionOrder = async ids => {
+    setLoans(current => applyCollectionOrder(current, ids));
+    try {
+      await saveCollectionOrder(user.authToken, ids);
+    } catch (error) {
+      await refreshLoans();
+      throw error;
+    }
+  };
   const addCollectionAgent = details => createCollectionAgent(user.authToken, details);
   const getManagedAgents = () => loadManagedAgents(user.authToken);
   const updateAgentAssignment = async assignments => { await assignCollectionAgents(user.authToken, assignments); await refreshLoans(); };

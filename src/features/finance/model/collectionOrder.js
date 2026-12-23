@@ -14,6 +14,12 @@ export function reorderIds(ids, fromId, toId) {
   return next;
 }
 
+/** The same positions set_collection_order saves (1, 2, 3…); accounts not in the list keep theirs. */
+export function applyCollectionOrder(loans, ids) {
+  const position = new Map((ids || []).map((id, index) => [id, index + 1]));
+  return (loans || []).map(loan => (position.has(loan.id) ? { ...loan, collectionOrder: position.get(loan.id) } : loan));
+}
+
 export function mergeAccountOrder(allLoans, movingIds, newMovingOrder) {
   const moving = movingIds instanceof Set ? movingIds : new Set(movingIds);
   const queue = [...newMovingOrder];

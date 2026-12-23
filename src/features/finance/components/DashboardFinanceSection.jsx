@@ -2,6 +2,7 @@ import { ChevronDown, Users } from "lucide-react";
 import { Button, Metric } from "../../../components/ui.jsx";
 import { formatInr as money } from "../../../lib/formatMoney.js";
 import { FinanceInsightsBrief } from "./FinanceInsightsBrief.jsx";
+import { markDropTarget } from "../model/routeDrag.js";
 import { DashboardDragHandle } from "./TodayCollections.jsx";
 import { byCollectionOrderThenName } from "../model/collectionOrder";
 import { loanBalance, loanPaid } from "../model/loanState.js";
@@ -108,11 +109,16 @@ export function DashboardFinanceSection({
             draggable={canReorder}
             aria-grabbed={canReorder ? draggedId === loan.id : undefined}
             onDragStart={event => beginDrag(event, loan.id)}
-            onDragEnd={() => setDraggedId(null)}
-            onDragOver={event => canReorder && event.preventDefault()}
+            onDragEnd={() => { markDropTarget(null); setDraggedId(null); }}
+            onDragOver={event => {
+              if (!canReorder) return;
+              event.preventDefault();
+              markDropTarget(event.currentTarget);
+            }}
             onDrop={event => {
               if (!canReorder) return;
               event.preventDefault();
+              markDropTarget(null);
               onReorder?.(loan.id);
             }}
           >
