@@ -90,6 +90,8 @@ const FINANCE_ACCOUNTS = [
 ];
 
 const restRows = url => {
+  // The app reads pages until one comes back empty; every mock row fits on the first page.
+  if (/[?&]offset=[1-9]/.test(url)) return [];
   if (url.includes("/finance_accounts?")) return FINANCE_ACCOUNTS;
   if (url.includes("/chit_schemes?")) return [{ id: "s1", name: "Morning Auction", chit_type: "auction", chit_value: 30000, duration_months: 3, member_count: 3, status: "active", installment_amount: 10000, commission_percent: 4 }];
   if (url.includes("/profiles?")) return [{ id: "e2e-user", full_name: "E2E Owner", role: "owner", is_active: true, organizations: { name: "E2E Finance" } }];

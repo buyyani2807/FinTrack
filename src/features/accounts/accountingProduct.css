@@ -8295,6 +8295,16 @@
   color: var(--ft-warning);
 }
 
+.accounts-dashboard .counter-stock-warning {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--ft-warning-soft);
+  color: var(--ft-warning);
+  font-size: var(--ft-type-caption);
+  font-weight: 600;
+}
+
 /* Function-key hints mean nothing on a touch screen. */
 @media (hover: none) and (pointer: coarse) {
   .accounts-dashboard .counter-keys-hint,

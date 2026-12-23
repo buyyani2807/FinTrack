@@ -133,7 +133,7 @@ export function counterStockAlerts({
         kind: "stock",
         severity: "high",
         title: `${item.name} is out of stock`,
-        detail: `Bill asks for ${qtyOnBill}; on-hand is ${stock}. Charge still posts — correct stock after if needed.`,
+        detail: `Bill asks for ${qtyOnBill}; on-hand is ${stock}. Correct the stock after if needed.`,
       });
       continue;
     }

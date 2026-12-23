@@ -39,7 +39,7 @@ export function counterSplitStatus(total, { cash = 0, upi = 0, card = 0 } = {}) 
 
 /**
  * Lines whose billed base qty exceeds on-hand stock (services skipped).
- * Used for optional hard-block on Charge.
+ * Used for the short-stock warning, and for the optional hard-block on Charge.
  */
 export function counterOversellLines(lines = [], stockByItem = {}, items = []) {
   const byId = Object.fromEntries((items || []).map(item => [item.id, item]));
@@ -66,6 +66,15 @@ export function counterOversellLines(lines = [], stockByItem = {}, items = []) {
     }
   }
   return bad;
+}
+
+/** One line per short item for the till: "Paint is out of stock" / "Paint: billing 5, only 2 in stock". */
+export function counterOversellText(rows = []) {
+  return (rows || [])
+    .map(row => (row.stock <= 0
+      ? `${row.name} is out of stock${row.stock < 0 ? ` (${row.stock})` : ""}`
+      : `${row.name}: billing ${row.need}, only ${row.stock} in stock`))
+    .join("; ");
 }
 
 /** Line taxable after quantity × rate and line discount (₹ or %). */

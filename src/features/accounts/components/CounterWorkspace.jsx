@@ -64,6 +64,7 @@ import {
   counterEstimateTotal,
   counterLineNet,
   counterOversellLines,
+  counterOversellText,
   fefoLotsForItem,
 } from "../model/counterBillMath.js";
 import {
@@ -664,7 +665,9 @@ export function CounterWorkspace({
     () => (tillMode === "return" ? [] : counterOversellLines(chargeLines, stockForCharge, workingItems)),
     [tillMode, chargeLines, stockForCharge, workingItems],
   );
-  const blockOversell = counterSettings?.blockOversell !== false;
+  // Short stock is a warning unless the shop chose "Block Charge when stock is short" in Setup.
+  const blockOversell = Boolean(counterSettings?.blockOversell);
+  const oversellWarning = !blockOversell && oversellLines.length > 0;
   const categoryNameById = useMemo(
     () => Object.fromEntries((itemCategories || []).map(row => [row.id, row.name])),
     [itemCategories],
@@ -2947,9 +2950,10 @@ export function CounterWorkspace({
             <p className="small">Khata bill — no tender. Collect later from Accounts.</p>
           )}
 
-          {blockOversell && oversellLines.length ? (
-            <p className="acc-form-error" role="alert">
-              Short stock: {oversellLines.map(row => `${row.name} (need ${row.need}, have ${row.stock})`).join("; ")}.
+          {oversellLines.length ? (
+            <p className={blockOversell ? "acc-form-error" : "counter-stock-warning"} role={blockOversell ? "alert" : "status"}>
+              {counterOversellText(oversellLines)}.
+              {blockOversell ? "" : " You can still charge. Stock will go below zero until you add a purchase or correct it."}
             </p>
           ) : null}
 
@@ -3019,7 +3023,11 @@ export function CounterWorkspace({
           <div className="counter-mobile-paybar-total">
             <span className="small">{tillMode === "return" ? "Refund" : "Due"}</span>
             <strong>{money(chargeTotal)}</strong>
-            {chargeBlockReason ? <span className="small counter-charge-reason">{chargeBlockReason}</span> : null}
+            {chargeBlockReason
+              ? <span className="small counter-charge-reason">{chargeBlockReason}</span>
+              : oversellWarning
+                ? <span className="small counter-charge-reason">Stock is short. You can still charge.</span>
+                : null}
           </div>
           <button
             type="button"

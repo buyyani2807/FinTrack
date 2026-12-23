@@ -69,8 +69,8 @@ export function emptyCounterSettings() {
     tillLabel: till.label,
     paymentMap: { cash: "", upi: "", bank: "" },
     favouriteItemIds: [],
-    /** When true, Charge blocks product lines that exceed on-hand stock. */
-    blockOversell: true,
+    /** Off: Charge warns about lines above on-hand stock. On: Charge is blocked until they are fixed. */
+    blockOversell: false,
     printFormat: DEFAULT_COUNTER_PRINT_FORMAT,
   };
 }
@@ -114,7 +114,9 @@ export function readCounterSettings(companyId) {
         bank: parsed?.paymentMap?.bank || "",
       },
       favouriteItemIds,
-      blockOversell: parsed?.blockOversell !== false,
+      // Saved as stockRule. The older saved blockOversell is ignored: it was on by default and
+      // written with every other setting, so it does not show that the shop chose to block.
+      blockOversell: parsed?.stockRule === "block",
       printFormat: normalizePrintFormat(parsed?.printFormat),
     };
   } catch {
@@ -148,10 +150,10 @@ export function saveCounterSettings(companyId, next) {
         bank: next?.paymentMap?.bank ?? current.paymentMap.bank ?? "",
       },
       favouriteItemIds,
-      blockOversell: next?.blockOversell != null ? Boolean(next.blockOversell) : current.blockOversell !== false,
+      blockOversell: next?.blockOversell != null ? Boolean(next.blockOversell) : Boolean(current.blockOversell),
       printFormat: next?.printFormat != null ? normalizePrintFormat(next.printFormat) : (current.printFormat || DEFAULT_COUNTER_PRINT_FORMAT),
     };
-    localStorage.setItem(settingsKey(companyId), JSON.stringify(merged));
+    localStorage.setItem(settingsKey(companyId), JSON.stringify({ ...merged, stockRule: merged.blockOversell ? "block" : "warn" }));
     return merged;
   } catch {
     return readCounterSettings(companyId);

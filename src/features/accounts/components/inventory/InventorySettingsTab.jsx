@@ -12,7 +12,7 @@ export function InventorySettingsTab({ inventorySettings, saving, canEdit, onSav
       <label className="settings-switch-row acc-settings-switch">
         <span>
           <strong>Allow negative stock</strong>
-          <span className="small">Off (recommended): a sale, purchase return or adjustment is blocked when the quantity is more than the stock on hand. Turn on to allow stock to go below zero.</span>
+          <span className="small">Off (recommended): a sale, purchase return or adjustment is blocked when the quantity is more than the stock on hand. Turn on to allow stock to go below zero. Counter bills are not blocked by this setting: the till shows a warning instead.</span>
         </span>
         <input
           type="checkbox"

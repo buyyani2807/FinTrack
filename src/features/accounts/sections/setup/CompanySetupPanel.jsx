@@ -210,13 +210,13 @@ export function CompanySetupPanel({
             <label className="acc-counter-enable span">
               <input
                 type="checkbox"
-                checked={settings.blockOversell !== false}
+                checked={Boolean(settings.blockOversell)}
                 disabled={!canAdmin}
                 onChange={event => patchSettings({ blockOversell: event.target.checked })}
               />
               <span>
                 <strong>Block Charge when stock is short</strong>
-                <span className="small">Stops overselling products. Turn off only if you allow negative stock at this till.</span>
+                <span className="small">Off: the till shows a warning and the bill can still be charged; stock goes below zero. On: Charge stays off until the quantity fits the stock. Applies to this device.</span>
               </span>
             </label>
             <Field className="span" label="Counter printer">
