@@ -19,6 +19,10 @@
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     }
   ],
+  "redirects": [
+    { "source": "/cgi-bin", "destination": "/", "permanent": true },
+    { "source": "/cgi-bin/:path*", "destination": "/", "permanent": true }
+  ],
   "regions": ["bom1"],
   "functions": {
     "api/accounts/bill-scan.js": { "includeFiles": "api/_lib/fonts/**" }
